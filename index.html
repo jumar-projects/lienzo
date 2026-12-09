@@ -116,6 +116,7 @@ body {
   <button id="mZoom">Zoom al 100%</button>
   <button id="mExport">Exportar este lienzo</button>
   <button id="mImport">Importar lienzo</button>
+  <button id="mInk"></button>
   <button id="mHelp">Ayuda</button>
   <button id="mClear" class="danger">Limpiar lienzo</button>
   <button id="mDelete" class="danger">Borrar este lienzo</button>
@@ -142,6 +143,7 @@ body {
   var MIN_S = 0.1, MAX_S = 8;     // zoom mínimo y máximo
   var ER = 14;                    // radio del borrador (px de pantalla)
   var PALM_MS = 250;              // un 2.º dedo después de esto se ignora (mano apoyada)
+  var STAB = 0.5;                 // estabilizador: 1 = sin suavizar, más bajo = más suave (y más atraso)
 
   function $(id) { return document.getElementById(id); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
@@ -155,11 +157,12 @@ body {
   var idx, page, strokes = [], undoS = [], redoS = [];
 
   /* ================= Datos y guardado ================= */
-  // Un trazo: { c: color, w: grosor (unidades del lienzo), h: 1 si es resaltador, p: [x0,y0,x1,y1,...], b: caja }
+  // Un trazo: { c: color, w: grosor (unidades del lienzo), h: 1 si es resaltador,
+  //             k: 1 pluma / 0 marcador, p: [x0,y0,x1,y1,...], b: caja }
   // Se guarda con coordenadas en décimas y en diferencias, para ocupar poco.
 
   function bbox(s) {
-    var a = 1e9, b = 1e9, c = -1e9, d = -1e9, p = s.p, m = s.w / 2 + 1;
+    var a = 1e9, b = 1e9, c = -1e9, d = -1e9, p = s.p, m = s.w * 0.7 + 1;
     for (var i = 0; i < p.length; i += 2) {
       if (p[i] < a) a = p[i]; if (p[i] > c) c = p[i];
       if (p[i + 1] < b) b = p[i + 1]; if (p[i + 1] > d) d = p[i + 1];
@@ -175,13 +178,14 @@ body {
       out.push(x - px, y - py); px = x; py = y;
     }
     s.e = { c: s.c, w: Math.round(s.w * 100) / 100, h: s.h, p: out };
+    if (s.k === 0) s.e.k = 0;
     return s.e;
   }
 
   function dec(o) {
     var p = [], x = 0, y = 0;
     for (var i = 0; i < o.p.length; i += 2) { x += o.p[i]; y += o.p[i + 1]; p.push(x / 10, y / 10); }
-    var s = { c: o.c || 0, w: o.w || 2, h: o.h ? 1 : 0, p: p };
+    var s = { c: o.c || 0, w: o.w || 2, h: o.h ? 1 : 0, k: o.k === 0 ? 0 : 1, p: p };
     bbox(s); s.e = o;
     return s;
   }
@@ -246,12 +250,9 @@ body {
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
 
-  function drawStroke(ctx, s) {
-    var p = s.p, n = p.length / 2, i;
-    ctx.globalAlpha = s.h ? 0.35 : 1;
-    ctx.strokeStyle = COLORS[s.c] || COLORS[0];
-    ctx.lineWidth = s.w;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // Camino suavizado (curvas entre puntos medios) que pasa por los puntos p
+  function centerPath(ctx, p) {
+    var n = p.length / 2, i;
     ctx.beginPath();
     ctx.moveTo(p[0], p[1]);
     if (n === 1) ctx.lineTo(p[0] + 0.01, p[1]);
@@ -262,8 +263,73 @@ body {
       }
       ctx.lineTo(p[2 * n - 2], p[2 * n - 1]);
     }
+  }
+
+  // Pluma: el grosor de cada punto sale de la velocidad (distancia entre muestras)
+  // y se afina en las puntas. Devuelve el contorno del trazo para rellenarlo.
+  function penOutline(p, w, taperEnd) {
+    var n = p.length / 2, i, L = [0], total = 0, ws = [], prev = 0, left = [], right = [];
+    for (i = 1; i < n; i++) {
+      var dx = p[2 * i] - p[2 * i - 2], dy = p[2 * i + 1] - p[2 * i - 1];
+      total += Math.sqrt(dx * dx + dy * dy);
+      L.push(total);
+    }
+    for (i = 0; i < n; i++) {
+      var seg = i > 0 ? L[i] - L[i - 1] : (n > 1 ? L[1] : 0);
+      var f = 1.45 - 0.7 * Math.min(seg / w, 2.5) / 2.5;      // lento = grueso, rápido = fino
+      prev = i === 0 ? f : prev + (f - prev) * 0.35;           // cambios de grosor suaves
+      ws.push(prev);
+    }
+    var tl = Math.min(w * 3, total / 3);                       // largo de la punta afinada
+    if (tl > 0) {
+      for (i = 0; i < n; i++) {
+        ws[i] *= 0.3 + 0.7 * Math.sin(Math.min(1, L[i] / tl) * Math.PI / 2);
+        if (taperEnd) ws[i] *= 0.3 + 0.7 * Math.sin(Math.min(1, (total - L[i]) / tl) * Math.PI / 2);
+      }
+    }
+    var minw = 9;
+    for (i = 0; i < n; i++) {
+      var i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1);
+      var tx = p[2 * i1] - p[2 * i0], ty = p[2 * i1 + 1] - p[2 * i0 + 1], tlen = Math.sqrt(tx * tx + ty * ty) || 1;
+      var r = ws[i] * w / 2, nx = -ty / tlen * r, ny = tx / tlen * r;
+      left.push(p[2 * i] + nx, p[2 * i + 1] + ny);
+      right.push(p[2 * i] - nx, p[2 * i + 1] - ny);
+      if (ws[i] < minw) minw = ws[i];
+    }
+    return { l: left, r: right, minw: minw * w };
+  }
+
+  function fillOutline(ctx, o) {
+    var l = o.l, r = o.r, n = l.length / 2, i;
+    ctx.beginPath();
+    ctx.moveTo(l[0], l[1]);
+    for (i = 1; i < n - 1; i++) ctx.quadraticCurveTo(l[2 * i], l[2 * i + 1], (l[2 * i] + l[2 * i + 2]) / 2, (l[2 * i + 1] + l[2 * i + 3]) / 2);
+    ctx.lineTo(l[2 * n - 2], l[2 * n - 1]);
+    ctx.lineTo(r[2 * n - 2], r[2 * n - 1]);
+    for (i = n - 2; i > 0; i--) ctx.quadraticCurveTo(r[2 * i], r[2 * i + 1], (r[2 * i] + r[2 * i - 2]) / 2, (r[2 * i + 1] + r[2 * i - 1]) / 2);
+    ctx.lineTo(r[0], r[1]);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // live = true mientras se está escribiendo (todavía sin afinar el final)
+  function drawStroke(ctx, s, live) {
+    var color = COLORS[s.c] || COLORS[0], n = s.p.length / 2;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = color; ctx.fillStyle = color;
+    if (s.h || s.k === 0 || n < 3) {                 // resaltador, marcador o un punto
+      ctx.globalAlpha = s.h ? 0.35 : 1;
+      ctx.lineWidth = s.k === 0 || s.h ? s.w : s.w * 1.1;
+      centerPath(ctx, s.p);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    var o = live ? penOutline(s.p, s.w, false) : (s.o || (s.o = penOutline(s.p, s.w, true)));
+    fillOutline(ctx, o);
+    ctx.lineWidth = o.minw;                           // línea central fina: tapa huecos en curvas cerradas
+    centerPath(ctx, s.p);
     ctx.stroke();
-    ctx.globalAlpha = 1;
   }
 
   var lastCost = 0, lastRedrawAt = 0, rv = null;
@@ -377,8 +443,10 @@ body {
     else {
       g.mode = 'draw';
       var hi = tool === 'hi';
-      g.stroke = { c: idx.color, w: (hi ? SIZES[idx.size] * 4 + 6 : SIZES[idx.size]) / page.view.s, h: hi ? 1 : 0, p: [] };
-      addPt(q.x, q.y);
+      g.stroke = { c: idx.color, w: (hi ? SIZES[idx.size] * 4 + 6 : SIZES[idx.size]) / page.view.s, h: hi ? 1 : 0,
+        k: idx.ink === 'marker' ? 0 : 1, p: [] };
+      g.mx = g.rx = q.x; g.my = g.ry = q.y;
+      pushPt(q.x, q.y, 0);
       drawCurrent();
     }
   }
@@ -402,6 +470,13 @@ body {
     if (!gg) return;
     if (gg.mode === 'draw') {
       var s = gg.stroke;
+      // el estabilizador va un poco atrás del lápiz: al soltar, el trazo lo alcanza
+      g = gg;
+      for (var k = 0; k < 4; k++) {
+        gg.mx += (gg.rx - gg.mx) * 0.5; gg.my += (gg.ry - gg.my) * 0.5;
+        pushPt(gg.mx, gg.my, 1);
+      }
+      g = null;
       bbox(s);
       strokes.push(s);
       if (rv && rv.s === page.view.s && rv.x === page.view.x && rv.y === page.view.y) { setT(mctx); drawStroke(mctx, s); }
@@ -428,9 +503,17 @@ body {
     g = null;
   }
 
+  // Estabilizador: el trazo sigue al lápiz solo una parte del camino en cada muestra,
+  // y así se filtran los temblores y saltitos del lápiz capacitivo.
   function addPt(sx, sy) {
+    g.rx = sx; g.ry = sy;
+    g.mx += (sx - g.mx) * STAB; g.my += (sy - g.my) * STAB;
+    return pushPt(g.mx, g.my, 2);
+  }
+
+  function pushPt(sx, sy, minD) {
     var s = g.stroke, v = page.view;
-    if (s.p.length && Math.abs(sx - g.sx) + Math.abs(sy - g.sy) < 2) return false;
+    if (s.p.length && Math.abs(sx - g.sx) + Math.abs(sy - g.sy) < minD) return false;
     g.sx = sx; g.sy = sy;
     s.p.push(Math.round((sx - v.x) / v.s * 10) / 10, Math.round((sy - v.y) / v.s * 10) / 10);
     return true;
@@ -438,7 +521,7 @@ body {
 
   function drawCurrent() {
     clearCtx(octx); setT(octx);
-    drawStroke(octx, g.stroke);
+    drawStroke(octx, g.stroke, true);
   }
 
   function segDist2(px, py, ax, ay, bx, by) {
@@ -615,6 +698,7 @@ body {
     dot.style.background = COLORS[idx.color];
     $('bUndo').disabled = !undoS.length;
     $('bRedo').disabled = !redoS.length;
+    $('mInk').textContent = idx.ink === 'marker' ? 'Trazo: marcador → pasar a pluma' : 'Trazo: pluma → pasar a marcador';
   }
 
   function setTool(t) { idx.tool = t; ui(); saveIndex(); }
@@ -708,6 +792,11 @@ body {
   });
 
   menuAction('mFit', fit);
+  menuAction('mInk', function () {
+    idx.ink = idx.ink === 'marker' ? 'pen' : 'marker';
+    ui(); saveIndex();
+    toast(idx.ink === 'marker' ? 'Trazo de marcador: grosor parejo' : 'Trazo de pluma: grosor según la velocidad');
+  });
   menuAction('mZoom', function () { zoomTo(1, W / 2, H / 2); viewEnd(); });
 
   menuAction('mClear', function () {
@@ -764,6 +853,7 @@ body {
       '• Borrador: borra cada trazo que tocás.\n' +
       '• Mover: para desplazarte con un solo dedo.\n' +
       '• El punto al lado de los colores cambia el grosor.\n' +
+      '• Trazo de pluma: más fino cuando escribís rápido y más grueso cuando vas lento. En "Más" podés pasar a marcador (grosor parejo).\n' +
       '• Si apoyás la mano mientras escribís, se ignora; igual conviene no apoyarla al empezar un trazo.\n' +
       '• "Más": varios lienzos, ver todo, exportar e importar.\n' +
       '• Todo se guarda solo en este iPad.' });
