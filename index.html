@@ -84,6 +84,18 @@ body {
 #dOk { background: #1f5fbf; color: #fff; }
 #dCancel { background: #e6e2da; color: #2b2b2b; }
 
+#cal { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 25; background: #fbfaf7; }
+#calC { position: absolute; left: 0; top: 0; }
+#calMsg {
+  position: absolute; top: 18px; left: 0; right: 0; padding: 0 24px; pointer-events: none;
+  text-align: center; font-size: 17px; line-height: 1.4; color: #444;
+}
+#calX {
+  position: absolute; bottom: 22px; left: 50%; width: 130px; margin-left: -65px;
+  font-size: 16px; padding: 10px 0; border: 0; border-radius: 8px;
+  background: #e6e2da; color: #2b2b2b; -webkit-appearance: none; font-family: inherit;
+}
+
 #toast {
   display: none; position: fixed; bottom: 24px; left: 50%; width: 340px; margin-left: -170px; z-index: 30;
   background: rgba(40,40,40,.9); color: #fff; text-align: center; font-size: 15px;
@@ -117,6 +129,8 @@ body {
   <button id="mExport">Exportar este lienzo</button>
   <button id="mImport">Importar lienzo</button>
   <button id="mInk"></button>
+  <button id="mCal">Calibrar lápiz</button>
+  <button id="mCalOff">Quitar calibración</button>
   <button id="mHelp">Ayuda</button>
   <button id="mClear" class="danger">Limpiar lienzo</button>
   <button id="mDelete" class="danger">Borrar este lienzo</button>
@@ -129,6 +143,12 @@ body {
     <textarea id="dText"></textarea>
     <div id="dBtns"><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
   </div>
+</div>
+
+<div id="cal">
+  <canvas id="calC"></canvas>
+  <div id="calMsg"></div>
+  <button id="calX">Cancelar</button>
 </div>
 
 <div id="toast"></div>
@@ -585,7 +605,7 @@ body {
 
   vp.addEventListener('touchstart', function (e) {
     e.preventDefault();
-    if (!g) { var c = e.changedTouches[0]; beginOne(c.identifier, c.clientX, c.clientY, false); }
+    if (!g) { var c = e.changedTouches[0]; beginOne(c.identifier, c.clientX - calX(), c.clientY - calY(), false); }
     if (g && g.mode !== 'pinch' && e.touches.length >= 2) {
       // 2 dedos casi juntos = pellizco; un dedo que llega tarde (la mano) se ignora
       if (g.mode === 'pan' || Date.now() - g.t0 < PALM_MS) {
@@ -603,9 +623,13 @@ body {
       if (a && b) movePinch(a, b);
     } else {
       var c = findTouch(e.touches, g.id);
-      if (c) moveOne(c.clientX, c.clientY);
+      if (c) moveOne(c.clientX - calX(), c.clientY - calY());
     }
   }, false);
+
+  // Corrección de la calibración (solo para toques, no para el mouse)
+  function calX() { return idx.cal ? idx.cal.x : 0; }
+  function calY() { return idx.cal ? idx.cal.y : 0; }
 
   function touchEnd(e) {
     e.preventDefault();
@@ -699,6 +723,8 @@ body {
     $('bUndo').disabled = !undoS.length;
     $('bRedo').disabled = !redoS.length;
     $('mInk').textContent = idx.ink === 'marker' ? 'Trazo: marcador → pasar a pluma' : 'Trazo: pluma → pasar a marcador';
+    $('mCal').textContent = idx.cal ? 'Recalibrar lápiz' : 'Calibrar lápiz';
+    $('mCalOff').style.display = idx.cal ? 'block' : 'none';
   }
 
   function setTool(t) { idx.tool = t; ui(); saveIndex(); }
@@ -844,6 +870,81 @@ body {
 
   menuAction('mHelp', showHelp);
 
+  /* ================= Calibración del lápiz ================= */
+  // Se tocan 8 cruces; la mediana de los desvíos (lo que marca el iPad menos donde apuntabas)
+  // se resta a cada toque al dibujar.
+
+  var CAL_PTS = [[0.5, 0.5], [0.2, 0.28], [0.8, 0.28], [0.2, 0.75], [0.8, 0.75], [0.5, 0.25], [0.35, 0.58], [0.65, 0.8]];
+  var calEl = $('cal'), calC = $('calC'), cctx = calC.getContext('2d');
+  var calI = 0, calDx = [], calDy = [], calW = 0, calH = 0;
+
+  function calStart() {
+    calEl.style.display = 'block';
+    calW = window.innerWidth; calH = window.innerHeight;
+    calC.width = Math.round(calW * dpr); calC.height = Math.round(calH * dpr);
+    calC.style.width = calW + 'px'; calC.style.height = calH + 'px';
+    calI = 0; calDx = []; calDy = [];
+    calDraw('Tocá el centro de cada cruz con el lápiz, sosteniéndolo como cuando escribís.');
+  }
+
+  function calTarget() {
+    return { x: Math.round(CAL_PTS[calI][0] * calW), y: Math.round(CAL_PTS[calI][1] * calH) };
+  }
+
+  function calDraw(msg) {
+    var t = calTarget();
+    cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cctx.clearRect(0, 0, calW, calH);
+    cctx.strokeStyle = '#1f5fbf'; cctx.fillStyle = '#1f5fbf'; cctx.lineWidth = 2;
+    cctx.beginPath(); cctx.arc(t.x, t.y, 16, 0, Math.PI * 2); cctx.stroke();
+    cctx.beginPath();
+    cctx.moveTo(t.x - 26, t.y); cctx.lineTo(t.x + 26, t.y);
+    cctx.moveTo(t.x, t.y - 26); cctx.lineTo(t.x, t.y + 26);
+    cctx.stroke();
+    cctx.beginPath(); cctx.arc(t.x, t.y, 2.5, 0, Math.PI * 2); cctx.fill();
+    $('calMsg').textContent = msg + ' (' + (calI + 1) + ' de ' + CAL_PTS.length + ')';
+  }
+
+  function calHit(x, y) {
+    var t = calTarget(), dx = x - t.x, dy = y - t.y;
+    if (dx * dx + dy * dy > 60 * 60) { calDraw('Quedó muy lejos de la cruz: probá de nuevo.'); return; }
+    calDx.push(dx); calDy.push(dy);
+    calI++;
+    if (calI < CAL_PTS.length) calDraw('Bien. Ahora la siguiente.');
+    else calFinish();
+  }
+
+  function median(a) {
+    var b = a.slice().sort(function (p, q) { return p - q; }), m = b.length >> 1;
+    return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+  }
+
+  function calDesc(ox, oy) {
+    var parts = [];
+    if (Math.abs(ox) >= 2) parts.push(Math.abs(ox) + ' px hacia la ' + (ox > 0 ? 'derecha' : 'izquierda'));
+    if (Math.abs(oy) >= 2) parts.push(Math.abs(oy) + ' px hacia ' + (oy > 0 ? 'abajo' : 'arriba'));
+    return parts.length ? 'Tu lápiz marca ' + parts.join(' y ') + ' de donde apuntás.' : 'Tu lápiz marca prácticamente donde apuntás.';
+  }
+
+  function calFinish() {
+    calEl.style.display = 'none';
+    var ox = Math.round(median(calDx)), oy = Math.round(median(calDy));
+    dialog({ title: 'Calibración lista', ok: 'Guardar',
+      msg: calDesc(ox, oy) + ' Si la guardás, la app lo corrige en cada trazo.',
+      onOk: function () { idx.cal = { x: ox, y: oy }; saveIndex(); ui(); toast('Calibración guardada'); } });
+  }
+
+  calC.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var c = e.changedTouches[0];
+    calHit(c.clientX, c.clientY);
+  }, false);
+  calC.addEventListener('mousedown', function (e) { calHit(e.clientX, e.clientY); }, false);
+  $('calX').onclick = function () { calEl.style.display = 'none'; };
+
+  menuAction('mCal', calStart);
+  menuAction('mCalOff', function () { delete idx.cal; saveIndex(); ui(); toast('Calibración quitada'); });
+
   function showHelp() {
     dialog({ title: 'Cómo se usa', cancel: false, ok: 'Entendido', msg:
       '• Escribí y dibujá directo con el lápiz o un dedo.\n' +
@@ -855,6 +956,7 @@ body {
       '• El punto al lado de los colores cambia el grosor.\n' +
       '• Trazo de pluma: más fino cuando escribís rápido y más grueso cuando vas lento. En "Más" podés pasar a marcador (grosor parejo).\n' +
       '• Si apoyás la mano mientras escribís, se ignora; igual conviene no apoyarla al empezar un trazo.\n' +
+      '• Si el trazo sale corrido de donde apuntás, usá "Más → Calibrar lápiz".\n' +
       '• "Más": varios lienzos, ver todo, exportar e importar.\n' +
       '• Todo se guarda solo en este iPad.' });
   }
