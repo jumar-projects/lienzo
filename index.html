@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="es" manifest="offline.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mapas">
+<title>Mapas mentales</title>
+<style>
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  background: #f4f1ea; color: #2b2b2b;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: rgba(0,0,0,0);
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+}
+#bar {
+  position: fixed; top: 0; left: 0; right: 0; height: 50px; z-index: 10;
+  background: #2b2b2b; white-space: nowrap; overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch; padding: 0 4px;
+}
+#bar button, #bar select {
+  font-size: 15px; height: 38px; margin: 6px 2px; padding: 0 11px; vertical-align: top;
+  border: 0; border-radius: 8px; background: #474747; color: #fff;
+  -webkit-appearance: none; font-family: inherit;
+}
+#bar select { max-width: 170px; background: #5a5a5a; }
+#bar button[disabled] { opacity: .35; }
+#bar button.on { background: #e0533d; }
+#bar .sep { display: inline-block; width: 6px; }
+
+#vp {
+  position: absolute; top: 50px; left: 0; right: 0; bottom: 0; overflow: hidden;
+  background-image: -webkit-radial-gradient(#d3ccbd 1.2px, transparent 1.3px);
+  background-image: radial-gradient(#d3ccbd 1.2px, transparent 1.3px);
+}
+#layer {
+  position: absolute; left: 0; top: 0; width: 2000px; height: 0;
+  -webkit-transform-origin: 0 0; transform-origin: 0 0;
+}
+#lines {
+  position: absolute; left: 0; top: 0; width: 1px; height: 1px;
+  overflow: visible; pointer-events: none;
+}
+#lines path { fill: none; stroke: #9b917f; stroke-width: 2.5; stroke-linecap: round; }
+.node {
+  position: absolute; left: 0; top: 0;
+  max-width: 220px; min-width: 30px; padding: 9px 14px;
+  border-radius: 12px; border: 2px solid rgba(0,0,0,.14);
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
+  font-size: 16px; line-height: 1.3; text-align: center;
+  white-space: pre-wrap; word-wrap: break-word;
+}
+.node.root { font-size: 20px; font-weight: bold; padding: 13px 18px; border-radius: 16px; }
+.node.sel { border-color: #e0533d; box-shadow: 0 0 0 3px rgba(224,83,61,.35); }
+
+#menu {
+  display: none; position: fixed; top: 52px; right: 6px; z-index: 15; width: 210px;
+  background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25); overflow: hidden;
+}
+#menu button {
+  display: block; width: 100%; text-align: left; font-size: 16px; padding: 13px 16px;
+  border: 0; border-bottom: 1px solid #eee; background: #fff; color: #2b2b2b;
+  -webkit-appearance: none; font-family: inherit;
+}
+#menu button.danger { color: #c0392b; }
+
+#dlg { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.35); }
+#box { margin: 60px auto 0; width: 90%; max-width: 460px; background: #fff; border-radius: 12px; padding: 16px; }
+#dTitle { font-weight: bold; font-size: 18px; margin-bottom: 8px; }
+#dMsg { font-size: 15px; line-height: 1.45; margin-bottom: 10px; white-space: pre-wrap; }
+#dText {
+  display: block; width: 100%; box-sizing: border-box; -webkit-box-sizing: border-box;
+  height: 110px; font-size: 17px; padding: 8px; border: 1px solid #ccc; border-radius: 8px;
+  font-family: inherit; -webkit-user-select: text; user-select: text; resize: none;
+}
+#dBtns { text-align: right; margin-top: 12px; }
+#dBtns button {
+  font-size: 16px; padding: 10px 18px; margin-left: 8px; border: 0; border-radius: 8px;
+  -webkit-appearance: none; font-family: inherit;
+}
+#dOk { background: #e0533d; color: #fff; }
+#dCancel { background: #e6e2da; color: #2b2b2b; }
+
+#toast {
+  display: none; position: fixed; bottom: 24px; left: 50%; width: 320px; margin-left: -160px; z-index: 30;
+  background: rgba(40,40,40,.9); color: #fff; text-align: center; font-size: 15px;
+  padding: 10px 12px; border-radius: 10px;
+}
+</style>
+</head>
+<body>
+
+<div id="bar" class="scroll">
+  <select id="mapSel"></select><span class="sep"></span>
+  <button id="bChild">+ Hijo</button>
+  <button id="bText">Texto</button>
+  <button id="bColor">Color</button>
+  <button id="bLink">Unir</button>
+  <button id="bDel">Borrar</button><span class="sep"></span>
+  <button id="bUndo">Deshacer</button>
+  <button id="bFit">Centrar</button>
+  <button id="bMenu">Más</button>
+</div>
+
+<div id="vp">
+  <div id="layer">
+    <svg id="lines" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<div id="menu">
+  <button id="mNew">Nuevo mapa</button>
+  <button id="mRename">Renombrar mapa</button>
+  <button id="mExport">Exportar respaldo</button>
+  <button id="mImport">Importar respaldo</button>
+  <button id="mHelp">Ayuda</button>
+  <button id="mDelete" class="danger">Borrar este mapa</button>
+</div>
+
+<div id="dlg">
+  <div id="box">
+    <div id="dTitle"></div>
+    <div id="dMsg"></div>
+    <textarea id="dText"></textarea>
+    <div id="dBtns"><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'mapas_mentales_v1';
+  var NS = 'http://www.w3.org/2000/svg';
+  var COLORS = ['#ffffff', '#ffe08a', '#bfe3ae', '#b3d8f2', '#f6bfca', '#d9c9f2', '#ffcf9f'];
+  var MIN_S = 0.15, MAX_S = 3;
+
+  function $(id) { return document.getElementById(id); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  var vp = $('vp'), layer = $('layer'), svg = $('lines'), mapSel = $('mapSel'), menu = $('menu');
+
+  var db, map, byId = {}, els = {}, lineEls = [];
+  var selId = null, connecting = false, undoStack = [];
+
+  /* ---------- Datos ---------- */
+
+  function newMap(name) {
+    return { id: uid(), name: name, view: null, links: [],
+      nodes: [{ id: uid(), x: 0, y: 0, text: name, color: 1, root: true }] };
+  }
+
+  function load() {
+    try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
+    if (!db || !db.maps || !db.maps.length) db = { maps: [newMap('Mi primer mapa')], cur: 0 };
+    if (!(db.cur >= 0 && db.cur < db.maps.length)) db.cur = 0;
+  }
+
+  var saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); }
+      catch (e) { toast('No se pudo guardar (¿navegación privada?)'); }
+    }, 300);
+  }
+
+  function snapshot() {
+    undoStack.push(JSON.stringify({ nodes: map.nodes, links: map.links }));
+    if (undoStack.length > 40) undoStack.shift();
+    updateBtns();
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    var s = JSON.parse(undoStack.pop());
+    map.nodes = s.nodes; map.links = s.links;
+    render();
+    if (selId && !byId[selId]) selId = null;
+    select(selId);
+    save();
+  }
+
+  /* ---------- Dibujo ---------- */
+
+  function place(el, n) {
+    var t = 'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%,-50%)';
+    el.style.webkitTransform = t; el.style.transform = t;
+  }
+
+  function render() {
+    var i, old = layer.querySelectorAll('.node');
+    for (i = 0; i < old.length; i++) layer.removeChild(old[i]);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    byId = {}; els = {}; lineEls = [];
+
+    for (i = 0; i < map.nodes.length; i++) {
+      var n = map.nodes[i], d = document.createElement('div');
+      byId[n.id] = n;
+      d.className = 'node' + (n.root ? ' root' : '') + (n.id === selId ? ' sel' : '');
+      d.setAttribute('data-id', n.id);
+      d.textContent = n.text;
+      d.style.background = COLORS[n.color || 0];
+      place(d, n);
+      layer.appendChild(d);
+      els[n.id] = d;
+    }
+    for (i = 0; i < map.links.length; i++) {
+      var p = document.createElementNS(NS, 'path');
+      svg.appendChild(p);
+      lineEls.push(p);
+    }
+    drawLines();
+    updateBtns();
+  }
+
+  function drawLines() {
+    for (var i = 0; i < map.links.length; i++) {
+      var a = byId[map.links[i][0]], b = byId[map.links[i][1]];
+      if (!a || !b) continue;
+      var d;
+      if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y)) {
+        var mx = (a.x + b.x) / 2;
+        d = 'M' + a.x + ' ' + a.y + ' C' + mx + ' ' + a.y + ' ' + mx + ' ' + b.y + ' ' + b.x + ' ' + b.y;
+      } else {
+        var my = (a.y + b.y) / 2;
+        d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + my + ' ' + b.x + ' ' + my + ' ' + b.x + ' ' + b.y;
+      }
+      lineEls[i].setAttribute('d', d);
+    }
+  }
+
+  // fast = true durante gestos (GPU, fluido); false al terminar (texto nítido)
+  function applyView(fast) {
+    var v = map.view;
+    var t = fast ? 'translate3d(' + v.x + 'px,' + v.y + 'px,0) scale(' + v.s + ')'
+                 : 'translate(' + v.x + 'px,' + v.y + 'px) scale(' + v.s + ')';
+    layer.style.webkitTransform = t; layer.style.transform = t;
+    var g = 26 * v.s;
+    vp.style.backgroundSize = g + 'px ' + g + 'px';
+    vp.style.backgroundPosition = v.x + 'px ' + v.y + 'px';
+  }
+
+  function fit() {
+    var w = vp.clientWidth, h = vp.clientHeight;
+    if (!map.nodes.length) { map.view = { x: w / 2, y: h / 2, s: 1 }; applyView(false); return; }
+    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
+    for (var i = 0; i < map.nodes.length; i++) {
+      var n = map.nodes[i], el = els[n.id];
+      var hw = (el ? el.offsetWidth : 200) / 2 + 30, hh = (el ? el.offsetHeight : 50) / 2 + 30;
+      minx = Math.min(minx, n.x - hw); maxx = Math.max(maxx, n.x + hw);
+      miny = Math.min(miny, n.y - hh); maxy = Math.max(maxy, n.y + hh);
+    }
+    var s = clamp(Math.min(w / (maxx - minx), h / (maxy - miny), 1.2), MIN_S, MAX_S);
+    map.view = { s: s, x: w / 2 - (minx + maxx) / 2 * s, y: h / 2 - (miny + maxy) / 2 * s };
+    applyView(false);
+    save();
+  }
+
+  /* ---------- Acciones ---------- */
+
+  function select(id) {
+    selId = id || null;
+    for (var k in els) {
+      if (els.hasOwnProperty(k)) els[k].className = 'node' + (byId[k].root ? ' root' : '') + (k === selId ? ' sel' : '');
+    }
+    updateBtns();
+  }
+
+  function updateBtns() {
+    var none = !selId;
+    $('bChild').disabled = none; $('bText').disabled = none; $('bColor').disabled = none;
+    $('bLink').disabled = none; $('bDel').disabled = none;
+    $('bUndo').disabled = !undoStack.length;
+    $('bLink').className = connecting ? 'on' : '';
+  }
+
+  function editNode(id) {
+    var n = byId[id];
+    if (!n) return;
+    dialog({ title: 'Texto', text: n.text, ok: 'Guardar', focus: true, selectAll: n.text === 'Nueva idea',
+      onOk: function (v) {
+        v = v.replace(/^\s+|\s+$/g, '');
+        if (!v || v === n.text) return;
+        snapshot();
+        n.text = v;
+        if (els[id]) els[id].textContent = v;
+        save();
+      } });
+  }
+
+  function createAt(x, y) {
+    snapshot();
+    var n = { id: uid(), x: Math.round(x), y: Math.round(y), text: 'Nueva idea', color: 0 };
+    map.nodes.push(n);
+    render(); select(n.id); save();
+    editNode(n.id);
+  }
+
+  function childPos(p) {
+    var kids = 0, par = null, i, ang, r;
+    for (i = 0; i < map.links.length; i++) {
+      if (map.links[i][0] === p.id) kids++;
+      if (map.links[i][1] === p.id && !par) par = byId[map.links[i][0]];
+    }
+    if (!par) {
+      ang = kids * (Math.PI / 3) + Math.floor(kids / 6) * (Math.PI / 6);
+      r = 240 + Math.floor(kids / 6) * 110;
+    } else {
+      ang = Math.atan2(p.y - par.y, p.x - par.x) + Math.ceil(kids / 2) * 0.55 * (kids % 2 ? 1 : -1);
+      r = 210;
+    }
+    return { x: Math.round(p.x + Math.cos(ang) * r), y: Math.round(p.y + Math.sin(ang) * r), kids: kids, parent: par };
+  }
+
+  function addChild() {
+    var p = byId[selId];
+    if (!p) return;
+    var pos = childPos(p);
+    snapshot();
+    var color = (!pos.parent || p.color === 1) ? 2 + (pos.kids % (COLORS.length - 2)) : p.color;
+    var n = { id: uid(), x: pos.x, y: pos.y, text: 'Nueva idea', color: color };
+    map.nodes.push(n);
+    map.links.push([p.id, n.id]);
+    render(); select(n.id); save();
+    editNode(n.id);
+  }
+
+  function cycleColor() {
+    var n = byId[selId];
+    if (!n) return;
+    snapshot();
+    n.color = ((n.color || 0) + 1) % COLORS.length;
+    els[n.id].style.background = COLORS[n.color];
+    save();
+  }
+
+  function deleteNode() {
+    if (!selId) return;
+    snapshot();
+    var id = selId, i;
+    for (i = map.nodes.length - 1; i >= 0; i--) if (map.nodes[i].id === id) map.nodes.splice(i, 1);
+    for (i = map.links.length - 1; i >= 0; i--) if (map.links[i][0] === id || map.links[i][1] === id) map.links.splice(i, 1);
+    selId = null; connecting = false;
+    render(); save();
+    toast('Borrado. "Deshacer" lo recupera.');
+  }
+
+  function toggleLink(a, b) {
+    snapshot();
+    var found = false;
+    for (var i = map.links.length - 1; i >= 0; i--) {
+      var l = map.links[i];
+      if ((l[0] === a && l[1] === b) || (l[0] === b && l[1] === a)) { map.links.splice(i, 1); found = true; }
+    }
+    if (!found) map.links.push([a, b]);
+    connecting = false;
+    render(); select(b); save();
+    toast(found ? 'Conexión quitada' : 'Unidos');
+  }
+
+  /* ---------- Gestos ---------- */
+
+  var mode = null, g = null, pz = null, lastTap = null, mouseDown = false;
+
+  function rect() { return vp.getBoundingClientRect(); }
+
+  function nodeIdFrom(el) {
+    while (el && el !== vp) {
+      if (el.getAttribute && el.getAttribute('data-id')) return el.getAttribute('data-id');
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  function begin(x, y, id) {
+    menu.style.display = 'none';
+    mode = 'one';
+    g = { x0: x, y0: y, lx: x, ly: y, id: id, moved: false };
+  }
+
+  function move(x, y) {
+    if (mode !== 'one') return;
+    var dx = x - g.lx, dy = y - g.ly;
+    if (!g.moved) {
+      if (Math.abs(x - g.x0) + Math.abs(y - g.y0) < 8) return;
+      g.moved = true;
+      if (g.id) { snapshot(); select(g.id); }
+    }
+    g.lx = x; g.ly = y;
+    if (g.id) {
+      var n = byId[g.id];
+      n.x += dx / map.view.s; n.y += dy / map.view.s;
+      place(els[n.id], n);
+      drawLines();
+    } else {
+      map.view.x += dx; map.view.y += dy;
+      applyView(true);
+    }
+  }
+
+  function end(x, y) {
+    var gg = g;
+    mode = null; g = null;
+    if (!gg) return;
+    if (!gg.moved) tap(gg.id, x, y);
+    else { applyView(false); save(); }
+  }
+
+  function tap(id, x, y) {
+    var now = Date.now();
+    if (lastTap && now - lastTap.t < 380 && lastTap.id === id &&
+        Math.abs(x - lastTap.x) + Math.abs(y - lastTap.y) < 30) {
+      lastTap = null;
+      if (id) editNode(id);
+      else {
+        var r = rect();
+        createAt((x - r.left - map.view.x) / map.view.s, (y - r.top - map.view.y) / map.view.s);
+      }
+      return;
+    }
+    lastTap = { t: now, id: id, x: x, y: y };
+    if (connecting && id && selId && id !== selId) { toggleLink(selId, id); return; }
+    if (connecting && !id) { connecting = false; updateBtns(); }
+    select(id);
+  }
+
+  function startPinch(a, b) {
+    if (mode === 'one' && g && g.moved) save();
+    var r = rect(), v = map.view;
+    var mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
+    pz = { d0: Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2)) || 1,
+      s0: v.s, wx: (mx - v.x) / v.s, wy: (my - v.y) / v.s };
+    mode = 'pinch'; g = null;
+  }
+
+  function movePinch(a, b) {
+    var r = rect(), v = map.view;
+    var mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
+    var d = Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2));
+    var s = clamp(pz.s0 * d / pz.d0, MIN_S, MAX_S);
+    v.s = s; v.x = mx - pz.wx * s; v.y = my - pz.wy * s;
+    applyView(true);
+  }
+
+  vp.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    var t = e.touches;
+    if (t.length === 1) begin(t[0].clientX, t[0].clientY, nodeIdFrom(e.target));
+    else if (t.length >= 2) startPinch(t[0], t[1]);
+  }, false);
+
+  vp.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    var t = e.touches;
+    if (mode === 'pinch' && t.length >= 2) movePinch(t[0], t[1]);
+    else if (mode === 'one' && t.length === 1) move(t[0].clientX, t[0].clientY);
+  }, false);
+
+  function touchEnd(e) {
+    e.preventDefault();
+    if (mode === 'pinch') {
+      if (e.touches.length === 1) {          // sigue paneando con el dedo que queda
+        begin(e.touches[0].clientX, e.touches[0].clientY, null);
+        g.moved = true;
+      } else if (e.touches.length === 0) {
+        mode = null; applyView(false); save();
+      }
+      return;
+    }
+    if (mode === 'one' && e.touches.length === 0) {
+      var c = e.changedTouches[0];
+      end(c.clientX, c.clientY);
+    }
+  }
+  vp.addEventListener('touchend', touchEnd, false);
+  vp.addEventListener('touchcancel', touchEnd, false);
+
+  // Mouse (para probar en la compu)
+  vp.addEventListener('mousedown', function (e) { mouseDown = true; begin(e.clientX, e.clientY, nodeIdFrom(e.target)); }, false);
+  window.addEventListener('mousemove', function (e) { if (mouseDown) move(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function (e) { if (mouseDown) { mouseDown = false; end(e.clientX, e.clientY); } }, false);
+  vp.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var r = rect(), v = map.view;
+    var mx = e.clientX - r.left, my = e.clientY - r.top;
+    var wx = (mx - v.x) / v.s, wy = (my - v.y) / v.s;
+    v.s = clamp(v.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), MIN_S, MAX_S);
+    v.x = mx - wx * v.s; v.y = my - wy * v.s;
+    applyView(false); save();
+  }, false);
+
+  // Evita el "rebote" de Safari y el zoom del navegador
+  document.addEventListener('touchmove', function (e) {
+    var el = e.target;
+    while (el && el !== document) {
+      if (el.tagName === 'TEXTAREA' || (typeof el.className === 'string' && el.className.indexOf('scroll') >= 0)) return;
+      el = el.parentNode;
+    }
+    e.preventDefault();
+  }, false);
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, false);
+
+  /* ---------- Diálogos y avisos ---------- */
+
+  var dlg = $('dlg'), dText = $('dText'), dCb = null;
+
+  function dialog(o) {
+    $('dTitle').textContent = o.title || '';
+    $('dMsg').textContent = o.msg || '';
+    $('dMsg').style.display = o.msg ? 'block' : 'none';
+    if (o.text === undefined) dText.style.display = 'none';
+    else { dText.style.display = 'block'; dText.value = o.text; dText.style.height = o.tall ? '260px' : '110px'; }
+    $('dOk').textContent = o.ok || 'OK';
+    $('dCancel').style.display = o.cancel === false ? 'none' : 'inline-block';
+    dCb = o.onOk || null;
+    dlg.style.display = 'block';
+    if (o.text !== undefined && o.focus) {
+      dText.focus();
+      if (o.selectAll) { try { dText.setSelectionRange(0, dText.value.length); } catch (e) {} }
+    }
+  }
+  function closeDlg() { dlg.style.display = 'none'; dText.blur(); dCb = null; }
+  $('dOk').onclick = function () { var cb = dCb, v = dText.value; closeDlg(); if (cb) cb(v); };
+  $('dCancel').onclick = closeDlg;
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 2200);
+  }
+
+  /* ---------- Mapas ---------- */
+
+  function fillSelect() {
+    mapSel.innerHTML = '';
+    for (var i = 0; i < db.maps.length; i++) {
+      var o = document.createElement('option');
+      o.value = i; o.textContent = db.maps[i].name;
+      mapSel.appendChild(o);
+    }
+    mapSel.value = db.cur;
+  }
+
+  function openMap(i) {
+    db.cur = i; map = db.maps[i];
+    undoStack = []; selId = null; connecting = false; lastTap = null;
+    render();
+    if (map.view) applyView(false); else fit();
+    fillSelect();
+    save();
+  }
+
+  mapSel.onchange = function () { openMap(parseInt(mapSel.value, 10)); };
+
+  /* ---------- Botones ---------- */
+
+  $('bChild').onclick = addChild;
+  $('bText').onclick = function () { editNode(selId); };
+  $('bColor').onclick = cycleColor;
+  $('bLink').onclick = function () {
+    connecting = !connecting; updateBtns();
+    if (connecting) toast('Tocá otro nodo para unirlo (o separarlo)');
+  };
+  $('bDel').onclick = deleteNode;
+  $('bUndo').onclick = undo;
+  $('bFit').onclick = fit;
+  $('bMenu').onclick = function () { menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; };
+
+  function menuAction(id, fn) { $(id).onclick = function () { menu.style.display = 'none'; fn(); }; }
+
+  menuAction('mNew', function () {
+    dialog({ title: 'Nuevo mapa', msg: 'Nombre del tema:', text: '', ok: 'Crear', focus: true, onOk: function (v) {
+      v = v.replace(/^\s+|\s+$/g, '');
+      if (!v) return;
+      db.maps.push(newMap(v));
+      openMap(db.maps.length - 1);
+    } });
+  });
+
+  menuAction('mRename', function () {
+    dialog({ title: 'Renombrar mapa', text: map.name, ok: 'Guardar', focus: true, onOk: function (v) {
+      v = v.replace(/^\s+|\s+$/g, '');
+      if (!v) return;
+      map.name = v; fillSelect(); save();
+    } });
+  });
+
+  menuAction('mDelete', function () {
+    dialog({ title: 'Borrar mapa', msg: '¿Borrar "' + map.name + '"? Esto no se puede deshacer.', ok: 'Borrar', onOk: function () {
+      db.maps.splice(db.cur, 1);
+      if (!db.maps.length) db.maps.push(newMap('Mi primer mapa'));
+      openMap(0);
+    } });
+  });
+
+  menuAction('mExport', function () {
+    dialog({ title: 'Exportar respaldo', tall: true, cancel: false, ok: 'Listo',
+      msg: 'Mantené presionado el texto → "Seleccionar todo" → "Copiar", y pegalo en Notas o mandatelo por mail.',
+      text: JSON.stringify(db) });
+  });
+
+  menuAction('mImport', function () {
+    dialog({ title: 'Importar respaldo', tall: true, ok: 'Importar', focus: true,
+      msg: 'Pegá un respaldo exportado. Los mapas se agregan a los que ya tenés.', text: '',
+      onOk: function (v) {
+        var data;
+        try { data = JSON.parse(v); } catch (e) { toast('El texto no es un respaldo válido'); return; }
+        var list = data && data.maps ? data.maps : (data && data.nodes ? [data] : null);
+        if (!list || !list.length) { toast('No encontré mapas en el texto'); return; }
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].nodes && list[i].links) { list[i].id = uid(); db.maps.push(list[i]); }
+        }
+        openMap(db.maps.length - 1);
+        toast('Importado');
+      } });
+  });
+
+  menuAction('mHelp', showHelp);
+
+  function showHelp() {
+    dialog({ title: 'Cómo se usa', cancel: false, ok: 'Entendido', msg:
+      '• Arrastrá el fondo con un dedo para moverte.\n' +
+      '• Pellizcá con dos dedos para hacer zoom.\n' +
+      '• Doble toque en el fondo: nueva idea suelta.\n' +
+      '• Tocá una idea para elegirla; arrastrala para moverla.\n' +
+      '• Doble toque en una idea: editar el texto.\n' +
+      '• "+ Hijo" crea una idea conectada a la elegida.\n' +
+      '• "Unir" y después otra idea: las conecta (o las separa si ya estaban).\n' +
+      '• "Color" cambia el color; "Deshacer" revierte el último cambio.\n' +
+      '• Todo se guarda solo en este iPad. Usá "Más → Exportar" para hacer respaldos.' });
+  }
+
+  /* ---------- Inicio ---------- */
+
+  // Modo offline (Application Cache: lo que soporta iOS 9)
+  var ac = window.applicationCache;
+  if (ac) {
+    ac.addEventListener('cached', function () { toast('Listo: ya funciona sin internet'); }, false);
+    ac.addEventListener('updateready', function () {
+      try { ac.swapCache(); } catch (e) {}
+      toast('Hay una versión nueva: cerrá y volvé a abrir la app');
+    }, false);
+  }
+
+  load();
+  var firstRun = !localStorage.getItem(KEY);
+  openMap(db.cur);
+  if (firstRun) showHelp();
+})();
+</script>
+</body>
+</html>

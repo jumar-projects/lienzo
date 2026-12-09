@@ -1,0 +1,9 @@
+CACHE MANIFEST
+# v1 - 2026-12-09
+# Cambiá la línea de arriba cada vez que actualices index.html para que el iPad baje la versión nueva.
+
+CACHE:
+index.html
+
+NETWORK:
+*
