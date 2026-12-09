@@ -56,6 +56,9 @@ body {
 }
 .node.root { font-size: 20px; font-weight: bold; padding: 13px 18px; border-radius: 16px; }
 .node.sel { border-color: #e0533d; box-shadow: 0 0 0 3px rgba(224,83,61,.35); }
+.node.ink { padding: 6px 10px; }
+.node svg { display: block; pointer-events: none; }
+.node svg path { fill: none; stroke: #222; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
 
 #menu {
   display: none; position: fixed; top: 52px; right: 6px; z-index: 15; width: 210px;
@@ -70,6 +73,15 @@ body {
 
 #dlg { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.35); }
 #box { margin: 60px auto 0; width: 90%; max-width: 460px; background: #fff; border-radius: 12px; padding: 16px; }
+#box.wide { max-width: 720px; margin-top: 30px; }
+#padWrap { display: none; }
+#pad { display: block; background: #fffdf6; border: 1px solid #d8d2c4; border-radius: 8px; }
+#padBtns { margin-top: 8px; }
+#padBtns button, #dSwitch {
+  font-size: 15px; padding: 9px 14px; margin-right: 6px; border: 0; border-radius: 8px;
+  background: #e6e2da; color: #2b2b2b; -webkit-appearance: none; font-family: inherit;
+}
+#dSwitch { float: left; margin: 0; }
 #dTitle { font-weight: bold; font-size: 18px; margin-bottom: 8px; }
 #dMsg { font-size: 15px; line-height: 1.45; margin-bottom: 10px; white-space: pre-wrap; }
 #dText {
@@ -97,7 +109,7 @@ body {
 <div id="bar" class="scroll">
   <select id="mapSel"></select><span class="sep"></span>
   <button id="bChild">+ Hijo</button>
-  <button id="bText">Texto</button>
+  <button id="bText">Escribir</button>
   <button id="bColor">Color</button>
   <button id="bLink">Unir</button>
   <button id="bDel">Borrar</button><span class="sep"></span>
@@ -126,7 +138,11 @@ body {
     <div id="dTitle"></div>
     <div id="dMsg"></div>
     <textarea id="dText"></textarea>
-    <div id="dBtns"><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
+    <div id="padWrap">
+      <canvas id="pad"></canvas>
+      <div id="padBtns"><button id="pUndo">Deshacer trazo</button><button id="pClear">Limpiar</button></div>
+    </div>
+    <div id="dBtns"><button id="dSwitch"></button><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
   </div>
 </div>
 
@@ -206,7 +222,8 @@ body {
       byId[n.id] = n;
       d.className = 'node' + (n.root ? ' root' : '') + (n.id === selId ? ' sel' : '');
       d.setAttribute('data-id', n.id);
-      d.textContent = n.text;
+      if (n.ink) { d.innerHTML = inkSvg(n.ink); d.className += ' ink'; }
+      else d.textContent = n.text;
       d.style.background = COLORS[n.color || 0];
       place(d, n);
       layer.appendChild(d);
@@ -269,7 +286,9 @@ body {
   function select(id) {
     selId = id || null;
     for (var k in els) {
-      if (els.hasOwnProperty(k)) els[k].className = 'node' + (byId[k].root ? ' root' : '') + (k === selId ? ' sel' : '');
+      if (els.hasOwnProperty(k)) {
+        els[k].className = 'node' + (byId[k].root ? ' root' : '') + (byId[k].ink ? ' ink' : '') + (k === selId ? ' sel' : '');
+      }
     }
     updateBtns();
   }
@@ -282,18 +301,157 @@ body {
     $('bLink').className = connecting ? 'on' : '';
   }
 
+  // Por defecto se escribe a mano; si la idea ya tiene texto tipeado, abre el teclado.
   function editNode(id) {
     var n = byId[id];
     if (!n) return;
-    dialog({ title: 'Texto', text: n.text, ok: 'Guardar', focus: true, selectAll: n.text === 'Nueva idea',
+    if (!n.ink && n.text && n.text !== 'Nueva idea') editKbd(n); else editPad(n);
+  }
+
+  function editPad(n) {
+    dialog({ title: 'Escribí con el lápiz', pad: n.ink || null, ok: 'Guardar',
+      switchLabel: 'Teclado', onSwitch: function () { editKbd(n); },
+      onOk: function () {
+        var ink = padResult();
+        if (!ink) return;
+        snapshot();
+        n.ink = ink;
+        render(); select(n.id); save();
+      } });
+  }
+
+  function editKbd(n) {
+    dialog({ title: 'Texto', text: n.ink ? '' : n.text, ok: 'Guardar', focus: true, selectAll: n.text === 'Nueva idea',
+      switchLabel: 'Lápiz', onSwitch: function () { editPad(n); },
       onOk: function (v) {
         v = v.replace(/^\s+|\s+$/g, '');
-        if (!v || v === n.text) return;
+        if (!v || (v === n.text && !n.ink)) return;
         snapshot();
         n.text = v;
-        if (els[id]) els[id].textContent = v;
-        save();
+        delete n.ink;
+        render(); select(n.id); save();
       } });
+  }
+
+  /* ---------- Escritura a mano ---------- */
+
+  // Un trazo se guarda como [x0,y0,x1,y1,...]; se suaviza con curvas entre puntos medios.
+  function strokeD(a) {
+    var n = a.length / 2, d = 'M' + a[0] + ' ' + a[1], i;
+    if (n === 1) return d + 'l0.1 0';
+    if (n === 2) return d + 'L' + a[2] + ' ' + a[3];
+    for (i = 1; i < n - 1; i++) {
+      d += 'Q' + a[2 * i] + ' ' + a[2 * i + 1] + ' ' +
+        ((a[2 * i] + a[2 * i + 2]) / 2) + ' ' + ((a[2 * i + 1] + a[2 * i + 3]) / 2);
+    }
+    return d + 'L' + a[2 * n - 2] + ' ' + a[2 * n - 1];
+  }
+
+  function inkSvg(ink) {
+    var k = Math.min(0.6, 260 / ink.w), d = '';
+    for (var i = 0; i < ink.s.length; i++) d += strokeD(ink.s[i]);
+    return '<svg xmlns="' + NS + '" width="' + Math.round(ink.w * k) + '" height="' + Math.round(ink.h * k) +
+      '" viewBox="0 0 ' + ink.w + ' ' + ink.h + '"><path d="' + d + '"/></svg>';
+  }
+
+  var pad = $('pad'), pctx = pad.getContext('2d'), PAD_H = 260;
+  var padStrokes = [], padCur = null, padTouch = null, padMouse = false;
+
+  function padOpen(ink) {
+    var w = $('box').clientWidth - 32, dpr = window.devicePixelRatio || 1, i, j;
+    pad.width = w * dpr; pad.height = PAD_H * dpr;
+    pad.style.width = w + 'px'; pad.style.height = PAD_H + 'px';
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    padStrokes = []; padCur = null; padTouch = null;
+    if (ink) {   // al re-editar, se carga lo escrito (achicado si no entra)
+      var k = Math.min(1, (w - 24) / ink.w, (PAD_H - 24) / ink.h);
+      for (i = 0; i < ink.s.length; i++) {
+        var s = [];
+        for (j = 0; j < ink.s[i].length; j += 2) s.push(Math.round(ink.s[i][j] * k + 12), Math.round(ink.s[i][j + 1] * k + 12));
+        padStrokes.push(s);
+      }
+    }
+    padRedraw();
+  }
+
+  function padStyle() {
+    pctx.strokeStyle = '#222'; pctx.lineWidth = 3.5; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
+  }
+
+  function padRedraw() {
+    pctx.clearRect(0, 0, pad.width, pad.height);
+    padStyle();
+    for (var i = 0; i < padStrokes.length; i++) {
+      var a = padStrokes[i];
+      pctx.beginPath();
+      pctx.moveTo(a[0], a[1]);
+      if (a.length === 2) pctx.lineTo(a[0] + 0.1, a[1]);
+      for (var j = 2; j < a.length; j += 2) pctx.lineTo(a[j], a[j + 1]);
+      pctx.stroke();
+    }
+  }
+
+  function padPoint(cx, cy) {
+    var r = pad.getBoundingClientRect(), x = Math.round(cx - r.left), y = Math.round(cy - r.top), n = padCur.length;
+    if (n && Math.abs(x - padCur[n - 2]) + Math.abs(y - padCur[n - 1]) < 3) return;
+    padCur.push(x, y);
+    padStyle();
+    pctx.beginPath();
+    if (n) pctx.moveTo(padCur[n - 2], padCur[n - 1]); else pctx.moveTo(x - 0.1, y);
+    pctx.lineTo(x, y);
+    pctx.stroke();
+  }
+
+  function padStart(cx, cy) { padCur = []; padStrokes.push(padCur); padPoint(cx, cy); }
+
+  function findTouch(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+    return null;
+  }
+
+  // Solo sigue el primer contacto: si apoyás otro dedo mientras escribís, se ignora.
+  pad.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    if (padCur) return;
+    var t = e.changedTouches[0];
+    padTouch = t.identifier;
+    padStart(t.clientX, t.clientY);
+  }, false);
+  pad.addEventListener('touchmove', function (e) {
+    e.preventDefault();
+    var t = padCur && findTouch(e.changedTouches, padTouch);
+    if (t) padPoint(t.clientX, t.clientY);
+  }, false);
+  function padTouchEnd(e) {
+    e.preventDefault();
+    if (padCur && findTouch(e.changedTouches, padTouch)) { padCur = null; padTouch = null; }
+  }
+  pad.addEventListener('touchend', padTouchEnd, false);
+  pad.addEventListener('touchcancel', padTouchEnd, false);
+
+  pad.addEventListener('mousedown', function (e) { padMouse = true; padStart(e.clientX, e.clientY); }, false);
+  window.addEventListener('mousemove', function (e) { if (padMouse) padPoint(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { if (padMouse) { padMouse = false; padCur = null; } }, false);
+
+  $('pUndo').onclick = function () { padStrokes.pop(); padCur = null; padRedraw(); };
+  $('pClear').onclick = function () { padStrokes = []; padCur = null; padRedraw(); };
+
+  // Recorta lo escrito a su contenido y lo devuelve listo para guardar
+  function padResult() {
+    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9, i, j, m = 4, out = [];
+    for (i = 0; i < padStrokes.length; i++) {
+      for (j = 0; j < padStrokes[i].length; j += 2) {
+        minx = Math.min(minx, padStrokes[i][j]); maxx = Math.max(maxx, padStrokes[i][j]);
+        miny = Math.min(miny, padStrokes[i][j + 1]); maxy = Math.max(maxy, padStrokes[i][j + 1]);
+      }
+    }
+    if (minx > maxx) return null;
+    for (i = 0; i < padStrokes.length; i++) {
+      var s = [];
+      for (j = 0; j < padStrokes[i].length; j += 2) s.push(padStrokes[i][j] - minx + m, padStrokes[i][j + 1] - miny + m);
+      out.push(s);
+    }
+    return { w: maxx - minx + 2 * m, h: maxy - miny + 2 * m, s: out };
   }
 
   function createAt(x, y) {
@@ -510,18 +668,25 @@ body {
 
   /* ---------- Diálogos y avisos ---------- */
 
-  var dlg = $('dlg'), dText = $('dText'), dCb = null;
+  var dlg = $('dlg'), dText = $('dText'), dCb = null, dSwitchCb = null;
 
   function dialog(o) {
+    var usePad = o.pad !== undefined;
     $('dTitle').textContent = o.title || '';
     $('dMsg').textContent = o.msg || '';
     $('dMsg').style.display = o.msg ? 'block' : 'none';
     if (o.text === undefined) dText.style.display = 'none';
     else { dText.style.display = 'block'; dText.value = o.text; dText.style.height = o.tall ? '260px' : '110px'; }
+    $('padWrap').style.display = usePad ? 'block' : 'none';
+    $('box').className = usePad ? 'wide' : '';
+    $('dSwitch').style.display = o.switchLabel ? 'inline-block' : 'none';
+    $('dSwitch').textContent = o.switchLabel || '';
+    dSwitchCb = o.onSwitch || null;
     $('dOk').textContent = o.ok || 'OK';
     $('dCancel').style.display = o.cancel === false ? 'none' : 'inline-block';
     dCb = o.onOk || null;
     dlg.style.display = 'block';
+    if (usePad) padOpen(o.pad);
     if (o.text !== undefined && o.focus) {
       dText.focus();
       if (o.selectAll) { try { dText.setSelectionRange(0, dText.value.length); } catch (e) {} }
@@ -530,6 +695,7 @@ body {
   function closeDlg() { dlg.style.display = 'none'; dText.blur(); dCb = null; }
   $('dOk').onclick = function () { var cb = dCb, v = dText.value; closeDlg(); if (cb) cb(v); };
   $('dCancel').onclick = closeDlg;
+  $('dSwitch').onclick = function () { var cb = dSwitchCb; closeDlg(); if (cb) cb(); };
 
   var toastTimer = null;
   function toast(msg) {
@@ -631,9 +797,10 @@ body {
     dialog({ title: 'Cómo se usa', cancel: false, ok: 'Entendido', msg:
       '• Arrastrá el fondo con un dedo para moverte.\n' +
       '• Pellizcá con dos dedos para hacer zoom.\n' +
-      '• Doble toque en el fondo: nueva idea suelta.\n' +
+      '• Doble toque en el fondo: nueva idea suelta, y se abre el panel para escribirla con el lápiz.\n' +
       '• Tocá una idea para elegirla; arrastrala para moverla.\n' +
-      '• Doble toque en una idea: editar el texto.\n' +
+      '• Doble toque en una idea (o "Escribir"): volver a escribirla. El botón "Teclado" te deja tipear si preferís.\n' +
+      '• Mientras escribís, no apoyes la mano en la pantalla: el iPad la toma como un dedo.\n' +
       '• "+ Hijo" crea una idea conectada a la elegida.\n' +
       '• "Unir" y después otra idea: las conecta (o las separa si ya estaban).\n' +
       '• "Color" cambia el color; "Deshacer" revierte el último cambio.\n' +
