@@ -5,63 +5,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Mapas">
-<title>Mapas mentales</title>
+<meta name="apple-mobile-web-app-title" content="Lienzo">
+<title>Lienzo</title>
 <style>
 html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
 body {
   font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  background: #f4f1ea; color: #2b2b2b;
+  background: #fbfaf7; color: #2b2b2b;
   -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: rgba(0,0,0,0);
   -webkit-touch-callout: none;
   -webkit-text-size-adjust: 100%;
 }
+
 #bar {
   position: fixed; top: 0; left: 0; right: 0; height: 50px; z-index: 10;
-  background: #2b2b2b; white-space: nowrap; overflow-x: auto; overflow-y: hidden;
+  background: #f4f3f0; border-bottom: 1px solid #dcd9d2;
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden;
   -webkit-overflow-scrolling: touch; padding: 0 4px;
 }
 #bar button, #bar select {
-  font-size: 15px; height: 38px; margin: 6px 2px; padding: 0 11px; vertical-align: top;
-  border: 0; border-radius: 8px; background: #474747; color: #fff;
-  -webkit-appearance: none; font-family: inherit;
+  height: 36px; margin: 7px 1px; padding: 0 10px; vertical-align: top;
+  font-size: 15px; font-family: inherit; color: #333;
+  border: 0; border-radius: 8px; background: transparent; -webkit-appearance: none;
 }
-#bar select { max-width: 170px; background: #5a5a5a; }
-#bar button[disabled] { opacity: .35; }
-#bar button.on { background: #e0533d; }
-#bar .sep { display: inline-block; width: 6px; }
+#bar select { max-width: 130px; background: #e7e4de; }
+#bar button.on { background: #dfe9fb; color: #1f5fbf; }
+#bar button[disabled] { opacity: .3; }
+#bar .sep { display: inline-block; width: 1px; height: 26px; margin: 12px 5px; background: #d6d2ca; vertical-align: top; }
+#bar button.sw {
+  width: 28px; height: 28px; padding: 0; margin: 11px 4px; border-radius: 14px;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px #bdb8ae;
+}
+#bar button.sw.on { box-shadow: 0 0 0 2px #1f5fbf; }
+#bar button.icon { padding: 0 8px; }
+#bar button.icon svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#sizeDot { display: inline-block; vertical-align: middle; background: #333; border-radius: 50%; }
 
 #vp {
-  position: absolute; top: 50px; left: 0; right: 0; bottom: 0; overflow: hidden;
-  background-image: -webkit-radial-gradient(#d3ccbd 1.2px, transparent 1.3px);
-  background-image: radial-gradient(#d3ccbd 1.2px, transparent 1.3px);
+  position: absolute; top: 51px; left: 0; right: 0; bottom: 0; overflow: hidden;
+  background-image: -webkit-radial-gradient(#d9d4c9 1.1px, transparent 1.2px);
+  background-image: radial-gradient(#d9d4c9 1.1px, transparent 1.2px);
 }
-#layer {
-  position: absolute; left: 0; top: 0; width: 2000px; height: 0;
-  -webkit-transform-origin: 0 0; transform-origin: 0 0;
-}
-#lines {
-  position: absolute; left: 0; top: 0; width: 1px; height: 1px;
-  overflow: visible; pointer-events: none;
-}
-#lines path { fill: none; stroke: #9b917f; stroke-width: 2.5; stroke-linecap: round; }
-.node {
-  position: absolute; left: 0; top: 0;
-  max-width: 220px; min-width: 30px; padding: 9px 14px;
-  border-radius: 12px; border: 2px solid rgba(0,0,0,.14);
-  box-shadow: 0 1px 3px rgba(0,0,0,.18);
-  font-size: 16px; line-height: 1.3; text-align: center;
-  white-space: pre-wrap; word-wrap: break-word;
-}
-.node.root { font-size: 20px; font-weight: bold; padding: 13px 18px; border-radius: 16px; }
-.node.sel { border-color: #e0533d; box-shadow: 0 0 0 3px rgba(224,83,61,.35); }
-.node.ink { padding: 6px 10px; }
-.node svg { display: block; pointer-events: none; }
-.node svg path { fill: none; stroke: #222; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+#vp canvas { position: absolute; left: 0; top: 0; }
+#main { -webkit-transform-origin: 0 0; transform-origin: 0 0; }
 
 #menu {
-  display: none; position: fixed; top: 52px; right: 6px; z-index: 15; width: 210px;
+  display: none; position: fixed; top: 52px; right: 6px; z-index: 15; width: 220px;
   background: #fff; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25); overflow: hidden;
 }
 #menu button {
@@ -73,20 +63,11 @@ body {
 
 #dlg { display: none; position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; background: rgba(0,0,0,.35); }
 #box { margin: 60px auto 0; width: 90%; max-width: 460px; background: #fff; border-radius: 12px; padding: 16px; }
-#box.wide { max-width: 720px; margin-top: 30px; }
-#padWrap { display: none; }
-#pad { display: block; background: #fffdf6; border: 1px solid #d8d2c4; border-radius: 8px; }
-#padBtns { margin-top: 8px; }
-#padBtns button, #dSwitch {
-  font-size: 15px; padding: 9px 14px; margin-right: 6px; border: 0; border-radius: 8px;
-  background: #e6e2da; color: #2b2b2b; -webkit-appearance: none; font-family: inherit;
-}
-#dSwitch { float: left; margin: 0; }
 #dTitle { font-weight: bold; font-size: 18px; margin-bottom: 8px; }
 #dMsg { font-size: 15px; line-height: 1.45; margin-bottom: 10px; white-space: pre-wrap; }
 #dText {
   display: block; width: 100%; box-sizing: border-box; -webkit-box-sizing: border-box;
-  height: 110px; font-size: 17px; padding: 8px; border: 1px solid #ccc; border-radius: 8px;
+  height: 60px; font-size: 17px; padding: 8px; border: 1px solid #ccc; border-radius: 8px;
   font-family: inherit; -webkit-user-select: text; user-select: text; resize: none;
 }
 #dBtns { text-align: right; margin-top: 12px; }
@@ -94,11 +75,11 @@ body {
   font-size: 16px; padding: 10px 18px; margin-left: 8px; border: 0; border-radius: 8px;
   -webkit-appearance: none; font-family: inherit;
 }
-#dOk { background: #e0533d; color: #fff; }
+#dOk { background: #1f5fbf; color: #fff; }
 #dCancel { background: #e6e2da; color: #2b2b2b; }
 
 #toast {
-  display: none; position: fixed; bottom: 24px; left: 50%; width: 320px; margin-left: -160px; z-index: 30;
+  display: none; position: fixed; bottom: 24px; left: 50%; width: 340px; margin-left: -170px; z-index: 30;
   background: rgba(40,40,40,.9); color: #fff; text-align: center; font-size: 15px;
   padding: 10px 12px; border-radius: 10px;
 }
@@ -107,30 +88,31 @@ body {
 <body>
 
 <div id="bar" class="scroll">
-  <select id="mapSel"></select><span class="sep"></span>
-  <button id="bChild">+ Hijo</button>
-  <button id="bText">Escribir</button>
-  <button id="bColor">Color</button>
-  <button id="bLink">Unir</button>
-  <button id="bDel">Borrar</button><span class="sep"></span>
-  <button id="bUndo">Deshacer</button>
-  <button id="bFit">Centrar</button>
+  <select id="pageSel"></select>
+  <span class="sep"></span>
+  <button id="tPen">Lápiz</button><button id="tHi">Resaltador</button><button id="tEraser">Borrador</button><button id="tHand">Mover</button>
+  <span class="sep"></span>
+  <span id="swatches"></span><button id="bSize" class="icon"><span id="sizeDot"></span></button>
+  <span class="sep"></span>
+  <button id="bUndo" class="icon"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></button><button id="bRedo" class="icon"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/></svg></button>
   <button id="bMenu">Más</button>
 </div>
 
 <div id="vp">
-  <div id="layer">
-    <svg id="lines" xmlns="http://www.w3.org/2000/svg"></svg>
-  </div>
+  <canvas id="main"></canvas>
+  <canvas id="over"></canvas>
 </div>
 
 <div id="menu">
-  <button id="mNew">Nuevo mapa</button>
-  <button id="mRename">Renombrar mapa</button>
-  <button id="mExport">Exportar respaldo</button>
-  <button id="mImport">Importar respaldo</button>
+  <button id="mNew">Nuevo lienzo</button>
+  <button id="mRename">Renombrar lienzo</button>
+  <button id="mFit">Ver todo</button>
+  <button id="mZoom">Zoom al 100%</button>
+  <button id="mExport">Exportar este lienzo</button>
+  <button id="mImport">Importar lienzo</button>
   <button id="mHelp">Ayuda</button>
-  <button id="mDelete" class="danger">Borrar este mapa</button>
+  <button id="mClear" class="danger">Limpiar lienzo</button>
+  <button id="mDelete" class="danger">Borrar este lienzo</button>
 </div>
 
 <div id="dlg">
@@ -138,11 +120,7 @@ body {
     <div id="dTitle"></div>
     <div id="dMsg"></div>
     <textarea id="dText"></textarea>
-    <div id="padWrap">
-      <canvas id="pad"></canvas>
-      <div id="padBtns"><button id="pUndo">Deshacer trazo</button><button id="pClear">Limpiar</button></div>
-    </div>
-    <div id="dBtns"><button id="dSwitch"></button><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
+    <div id="dBtns"><button id="dCancel">Cancelar</button><button id="dOk">OK</button></div>
   </div>
 </div>
 
@@ -152,508 +130,437 @@ body {
 (function () {
   'use strict';
 
-  var KEY = 'mapas_mentales_v1';
-  var NS = 'http://www.w3.org/2000/svg';
-  var COLORS = ['#ffffff', '#ffe08a', '#bfe3ae', '#b3d8f2', '#f6bfca', '#d9c9f2', '#ffcf9f'];
-  var MIN_S = 0.15, MAX_S = 3;
+  var IDX_KEY = 'lienzos_index', PAGE_KEY = 'lienzo_';
+  var COLORS = ['#222222', '#1f5fbf', '#d23b2e', '#2e8b45', '#f2b700', '#8e44ad'];
+  var SIZES = [2, 4, 9];          // grosor en píxeles de pantalla
+  var MIN_S = 0.1, MAX_S = 8;     // zoom mínimo y máximo
+  var ER = 14;                    // radio del borrador (px de pantalla)
+  var PALM_MS = 250;              // un 2.º dedo después de esto se ignora (mano apoyada)
 
   function $(id) { return document.getElementById(id); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+    function (f) { return setTimeout(f, 16); };
 
-  var vp = $('vp'), layer = $('layer'), svg = $('lines'), mapSel = $('mapSel'), menu = $('menu');
+  var vp = $('vp'), main = $('main'), over = $('over');
+  var mctx = main.getContext('2d'), octx = over.getContext('2d');
+  var W = 0, H = 0, dpr = 1;
+  var idx, page, strokes = [], undoS = [], redoS = [];
 
-  var db, map, byId = {}, els = {}, lineEls = [];
-  var selId = null, connecting = false, undoStack = [];
+  /* ================= Datos y guardado ================= */
+  // Un trazo: { c: color, w: grosor (unidades del lienzo), h: 1 si es resaltador, p: [x0,y0,x1,y1,...], b: caja }
+  // Se guarda con coordenadas en décimas y en diferencias, para ocupar poco.
 
-  /* ---------- Datos ---------- */
-
-  function newMap(name) {
-    return { id: uid(), name: name, view: null, links: [],
-      nodes: [{ id: uid(), x: 0, y: 0, text: name, color: 1, root: true }] };
+  function bbox(s) {
+    var a = 1e9, b = 1e9, c = -1e9, d = -1e9, p = s.p, m = s.w / 2 + 1;
+    for (var i = 0; i < p.length; i += 2) {
+      if (p[i] < a) a = p[i]; if (p[i] > c) c = p[i];
+      if (p[i + 1] < b) b = p[i + 1]; if (p[i + 1] > d) d = p[i + 1];
+    }
+    s.b = [a - m, b - m, c + m, d + m];
   }
 
-  function load() {
-    try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-    if (!db || !db.maps || !db.maps.length) db = { maps: [newMap('Mi primer mapa')], cur: 0 };
-    if (!(db.cur >= 0 && db.cur < db.maps.length)) db.cur = 0;
+  function enc(s) {
+    if (s.e) return s.e;
+    var out = [], px = 0, py = 0, x, y;
+    for (var i = 0; i < s.p.length; i += 2) {
+      x = Math.round(s.p[i] * 10); y = Math.round(s.p[i + 1] * 10);
+      out.push(x - px, y - py); px = x; py = y;
+    }
+    s.e = { c: s.c, w: Math.round(s.w * 100) / 100, h: s.h, p: out };
+    return s.e;
   }
 
-  var saveTimer = null;
-  function save() {
+  function dec(o) {
+    var p = [], x = 0, y = 0;
+    for (var i = 0; i < o.p.length; i += 2) { x += o.p[i]; y += o.p[i + 1]; p.push(x / 10, y / 10); }
+    var s = { c: o.c || 0, w: o.w || 2, h: o.h ? 1 : 0, p: p };
+    bbox(s); s.e = o;
+    return s;
+  }
+
+  function newPageMeta(name) { return { id: uid(), name: name, view: null }; }
+
+  function loadIndex() {
+    try { idx = JSON.parse(localStorage.getItem(IDX_KEY)); } catch (e) { idx = null; }
+    if (!idx || !idx.pages || !idx.pages.length) {
+      idx = { pages: [newPageMeta('Lienzo 1')], cur: 0, tool: 'pen', color: 0, size: 1, fresh: true };
+    }
+    if (!(idx.cur >= 0 && idx.cur < idx.pages.length)) idx.cur = 0;
+  }
+
+  function loadStrokes(id) {
+    var arr, out = [];
+    try { arr = JSON.parse(localStorage.getItem(PAGE_KEY + id)); } catch (e) { arr = null; }
+    if (arr) for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].p) out.push(dec(arr[i]));
+    return out;
+  }
+
+  function saveIndex() {
+    try { localStorage.setItem(IDX_KEY, JSON.stringify(idx)); } catch (e) {}
+  }
+
+  var saveTimer = null, pendingSave = null;
+  function savePage() {
+    pendingSave = { id: page.id, s: strokes };
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      try { localStorage.setItem(KEY, JSON.stringify(db)); }
-      catch (e) { toast('No se pudo guardar (¿navegación privada?)'); }
-    }, 300);
+    saveTimer = setTimeout(flushSave, 500);
   }
-
-  function snapshot() {
-    undoStack.push(JSON.stringify({ nodes: map.nodes, links: map.links }));
-    if (undoStack.length > 40) undoStack.shift();
-    updateBtns();
+  function flushSave() {
+    clearTimeout(saveTimer);
+    if (!pendingSave) return;
+    var ps = pendingSave, arr = [];
+    pendingSave = null;
+    for (var i = 0; i < ps.s.length; i++) arr.push(enc(ps.s[i]));
+    try { localStorage.setItem(PAGE_KEY + ps.id, JSON.stringify(arr)); }
+    catch (e) { toast('No queda espacio para guardar: exportá y borrá lienzos viejos'); }
   }
+  window.addEventListener('pagehide', flushSave, false);
+  document.addEventListener('webkitvisibilitychange', flushSave, false);
+  document.addEventListener('visibilitychange', flushSave, false);
 
-  function undo() {
-    if (!undoStack.length) return;
-    var s = JSON.parse(undoStack.pop());
-    map.nodes = s.nodes; map.links = s.links;
-    render();
-    if (selId && !byId[selId]) selId = null;
-    select(selId);
-    save();
-  }
+  /* ================= Dibujo ================= */
 
-  /* ---------- Dibujo ---------- */
-
-  function place(el, n) {
-    var t = 'translate(' + n.x + 'px,' + n.y + 'px) translate(-50%,-50%)';
-    el.style.webkitTransform = t; el.style.transform = t;
-  }
-
-  function render() {
-    var i, old = layer.querySelectorAll('.node');
-    for (i = 0; i < old.length; i++) layer.removeChild(old[i]);
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    byId = {}; els = {}; lineEls = [];
-
-    for (i = 0; i < map.nodes.length; i++) {
-      var n = map.nodes[i], d = document.createElement('div');
-      byId[n.id] = n;
-      d.className = 'node' + (n.root ? ' root' : '') + (n.id === selId ? ' sel' : '');
-      d.setAttribute('data-id', n.id);
-      if (n.ink) { d.innerHTML = inkSvg(n.ink); d.className += ' ink'; }
-      else d.textContent = n.text;
-      d.style.background = COLORS[n.color || 0];
-      place(d, n);
-      layer.appendChild(d);
-      els[n.id] = d;
+  function setSizes() {
+    W = vp.clientWidth; H = vp.clientHeight; dpr = window.devicePixelRatio || 1;
+    var cs = [main, over];
+    for (var i = 0; i < 2; i++) {
+      cs[i].width = Math.round(W * dpr); cs[i].height = Math.round(H * dpr);
+      cs[i].style.width = W + 'px'; cs[i].style.height = H + 'px';
     }
-    for (i = 0; i < map.links.length; i++) {
-      var p = document.createElementNS(NS, 'path');
-      svg.appendChild(p);
-      lineEls.push(p);
-    }
-    drawLines();
-    updateBtns();
   }
 
-  function drawLines() {
-    for (var i = 0; i < map.links.length; i++) {
-      var a = byId[map.links[i][0]], b = byId[map.links[i][1]];
-      if (!a || !b) continue;
-      var d;
-      if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y)) {
-        var mx = (a.x + b.x) / 2;
-        d = 'M' + a.x + ' ' + a.y + ' C' + mx + ' ' + a.y + ' ' + mx + ' ' + b.y + ' ' + b.x + ' ' + b.y;
-      } else {
-        var my = (a.y + b.y) / 2;
-        d = 'M' + a.x + ' ' + a.y + ' C' + a.x + ' ' + my + ' ' + b.x + ' ' + my + ' ' + b.x + ' ' + b.y;
+  function setT(ctx) {
+    var v = page.view;
+    ctx.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * v.y);
+  }
+  function clearCtx(ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
+
+  function drawStroke(ctx, s) {
+    var p = s.p, n = p.length / 2, i;
+    ctx.globalAlpha = s.h ? 0.35 : 1;
+    ctx.strokeStyle = COLORS[s.c] || COLORS[0];
+    ctx.lineWidth = s.w;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p[0], p[1]);
+    if (n === 1) ctx.lineTo(p[0] + 0.01, p[1]);
+    else if (n === 2) ctx.lineTo(p[2], p[3]);
+    else {
+      for (i = 1; i < n - 1; i++) {
+        ctx.quadraticCurveTo(p[2 * i], p[2 * i + 1], (p[2 * i] + p[2 * i + 2]) / 2, (p[2 * i + 1] + p[2 * i + 3]) / 2);
       }
-      lineEls[i].setAttribute('d', d);
+      ctx.lineTo(p[2 * n - 2], p[2 * n - 1]);
     }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
-  // fast = true durante gestos (GPU, fluido); false al terminar (texto nítido)
-  function applyView(fast) {
-    var v = map.view;
-    var t = fast ? 'translate3d(' + v.x + 'px,' + v.y + 'px,0) scale(' + v.s + ')'
-                 : 'translate(' + v.x + 'px,' + v.y + 'px) scale(' + v.s + ')';
-    layer.style.webkitTransform = t; layer.style.transform = t;
-    var g = 26 * v.s;
+  var lastCost = 0, lastRedrawAt = 0, rv = null;
+
+  function redraw() {
+    var t0 = Date.now(), v = page.view;
+    clearCtx(mctx); setT(mctx);
+    var x0 = -v.x / v.s, y0 = -v.y / v.s, x1 = x0 + W / v.s, y1 = y0 + H / v.s;
+    for (var i = 0; i < strokes.length; i++) {
+      var b = strokes[i].b;
+      if (b[2] < x0 || b[0] > x1 || b[3] < y0 || b[1] > y1) continue;   // fuera de pantalla
+      drawStroke(mctx, strokes[i]);
+    }
+    main.style.webkitTransform = ''; main.style.transform = '';
+    rv = { x: v.x, y: v.y, s: v.s };
+    bg();
+    lastRedrawAt = Date.now();
+    lastCost = lastRedrawAt - t0;
+  }
+
+  var redrawPending = false;
+  function requestRedraw() {
+    if (redrawPending) return;
+    redrawPending = true;
+    raf(function () { redrawPending = false; redraw(); });
+  }
+
+  // Durante un gesto: si redibujar es rápido, se redibuja; si no, se mueve la imagen ya dibujada.
+  var vcPending = false;
+  function viewChanged() {
+    if (vcPending) return;
+    vcPending = true;
+    raf(function () {
+      vcPending = false;
+      if (lastCost < 25 || Date.now() - lastRedrawAt > 600) redraw();
+      else cssView();
+    });
+  }
+  function cssView() {
+    var v = page.view, k = v.s / rv.s;
+    var t = 'translate3d(' + (v.x - rv.x * k) + 'px,' + (v.y - rv.y * k) + 'px,0) scale(' + k + ')';
+    main.style.webkitTransform = t; main.style.transform = t;
+    bg();
+  }
+  function viewEnd() { redraw(); saveIndex(); }
+
+  function bg() {
+    var v = page.view, g = 26 * v.s;
+    while (g < 13) g *= 2;
+    while (g > 52) g /= 2;
     vp.style.backgroundSize = g + 'px ' + g + 'px';
     vp.style.backgroundPosition = v.x + 'px ' + v.y + 'px';
   }
 
   function fit() {
-    var w = vp.clientWidth, h = vp.clientHeight;
-    if (!map.nodes.length) { map.view = { x: w / 2, y: h / 2, s: 1 }; applyView(false); return; }
-    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9;
-    for (var i = 0; i < map.nodes.length; i++) {
-      var n = map.nodes[i], el = els[n.id];
-      var hw = (el ? el.offsetWidth : 200) / 2 + 30, hh = (el ? el.offsetHeight : 50) / 2 + 30;
-      minx = Math.min(minx, n.x - hw); maxx = Math.max(maxx, n.x + hw);
-      miny = Math.min(miny, n.y - hh); maxy = Math.max(maxy, n.y + hh);
+    if (!strokes.length) { page.view = { x: W / 2, y: H / 2, s: 1 }; viewEnd(); return; }
+    var a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    for (var i = 0; i < strokes.length; i++) {
+      var s = strokes[i].b;
+      a = Math.min(a, s[0]); b = Math.min(b, s[1]); c = Math.max(c, s[2]); d = Math.max(d, s[3]);
     }
-    var s = clamp(Math.min(w / (maxx - minx), h / (maxy - miny), 1.2), MIN_S, MAX_S);
-    map.view = { s: s, x: w / 2 - (minx + maxx) / 2 * s, y: h / 2 - (miny + maxy) / 2 * s };
-    applyView(false);
-    save();
+    var sc = clamp(Math.min((W - 60) / (c - a), (H - 60) / (d - b), 2), MIN_S, MAX_S);
+    page.view = { s: sc, x: W / 2 - (a + c) / 2 * sc, y: H / 2 - (b + d) / 2 * sc };
+    viewEnd();
   }
 
-  /* ---------- Acciones ---------- */
+  function zoomTo(s, cx, cy) {
+    var v = page.view, wx = (cx - v.x) / v.s, wy = (cy - v.y) / v.s;
+    v.s = clamp(s, MIN_S, MAX_S); v.x = cx - wx * v.s; v.y = cy - wy * v.s;
+  }
 
-  function select(id) {
-    selId = id || null;
-    for (var k in els) {
-      if (els.hasOwnProperty(k)) {
-        els[k].className = 'node' + (byId[k].root ? ' root' : '') + (byId[k].ink ? ' ink' : '') + (k === selId ? ' sel' : '');
-      }
+  /* ================= Deshacer ================= */
+
+  function pushUndo(op) {
+    undoS.push(op);
+    if (undoS.length > 100) undoS.shift();
+    redoS = [];
+    ui();
+  }
+  function applyOp(op, inverse) {
+    var adding = (op.a === 'add') !== inverse;
+    for (var i = 0; i < op.s.length; i++) {
+      if (adding) strokes.push(op.s[i]);
+      else { var k = strokes.indexOf(op.s[i]); if (k >= 0) strokes.splice(k, 1); }
     }
-    updateBtns();
+  }
+  function undo() {
+    if (!undoS.length) return;
+    var op = undoS.pop(); applyOp(op, true); redoS.push(op);
+    redraw(); savePage(); ui();
+  }
+  function redo() {
+    if (!redoS.length) return;
+    var op = redoS.pop(); applyOp(op, false); undoS.push(op);
+    redraw(); savePage(); ui();
   }
 
-  function updateBtns() {
-    var none = !selId;
-    $('bChild').disabled = none; $('bText').disabled = none; $('bColor').disabled = none;
-    $('bLink').disabled = none; $('bDel').disabled = none;
-    $('bUndo').disabled = !undoStack.length;
-    $('bLink').className = connecting ? 'on' : '';
-  }
+  /* ================= Gestos ================= */
 
-  // Por defecto se escribe a mano; si la idea ya tiene texto tipeado, abre el teclado.
-  function editNode(id) {
-    var n = byId[id];
-    if (!n) return;
-    if (!n.ink && n.text && n.text !== 'Nueva idea') editKbd(n); else editPad(n);
-  }
+  var g = null, vpR = null, spaceDown = false;
 
-  function editPad(n) {
-    dialog({ title: 'Escribí con el lápiz', pad: n.ink || null, ok: 'Guardar',
-      switchLabel: 'Teclado', onSwitch: function () { editKbd(n); },
-      onOk: function () {
-        var ink = padResult();
-        if (!ink) return;
-        snapshot();
-        n.ink = ink;
-        render(); select(n.id); save();
-      } });
-  }
+  function local(x, y) { return { x: x - vpR.left, y: y - vpR.top }; }
 
-  function editKbd(n) {
-    dialog({ title: 'Texto', text: n.ink ? '' : n.text, ok: 'Guardar', focus: true, selectAll: n.text === 'Nueva idea',
-      switchLabel: 'Lápiz', onSwitch: function () { editPad(n); },
-      onOk: function (v) {
-        v = v.replace(/^\s+|\s+$/g, '');
-        if (!v || (v === n.text && !n.ink)) return;
-        snapshot();
-        n.text = v;
-        delete n.ink;
-        render(); select(n.id); save();
-      } });
-  }
-
-  /* ---------- Escritura a mano ---------- */
-
-  // Un trazo se guarda como [x0,y0,x1,y1,...]; se suaviza con curvas entre puntos medios.
-  function strokeD(a) {
-    var n = a.length / 2, d = 'M' + a[0] + ' ' + a[1], i;
-    if (n === 1) return d + 'l0.1 0';
-    if (n === 2) return d + 'L' + a[2] + ' ' + a[3];
-    for (i = 1; i < n - 1; i++) {
-      d += 'Q' + a[2 * i] + ' ' + a[2 * i + 1] + ' ' +
-        ((a[2 * i] + a[2 * i + 2]) / 2) + ' ' + ((a[2 * i + 1] + a[2 * i + 3]) / 2);
-    }
-    return d + 'L' + a[2 * n - 2] + ' ' + a[2 * n - 1];
-  }
-
-  function inkSvg(ink) {
-    var k = Math.min(0.6, 260 / ink.w), d = '';
-    for (var i = 0; i < ink.s.length; i++) d += strokeD(ink.s[i]);
-    return '<svg xmlns="' + NS + '" width="' + Math.round(ink.w * k) + '" height="' + Math.round(ink.h * k) +
-      '" viewBox="0 0 ' + ink.w + ' ' + ink.h + '"><path d="' + d + '"/></svg>';
-  }
-
-  var pad = $('pad'), pctx = pad.getContext('2d'), PAD_H = 260;
-  var padStrokes = [], padCur = null, padTouch = null, padMouse = false;
-
-  function padOpen(ink) {
-    var w = $('box').clientWidth - 32, dpr = window.devicePixelRatio || 1, i, j;
-    pad.width = w * dpr; pad.height = PAD_H * dpr;
-    pad.style.width = w + 'px'; pad.style.height = PAD_H + 'px';
-    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    padStrokes = []; padCur = null; padTouch = null;
-    if (ink) {   // al re-editar, se carga lo escrito (achicado si no entra)
-      var k = Math.min(1, (w - 24) / ink.w, (PAD_H - 24) / ink.h);
-      for (i = 0; i < ink.s.length; i++) {
-        var s = [];
-        for (j = 0; j < ink.s[i].length; j += 2) s.push(Math.round(ink.s[i][j] * k + 12), Math.round(ink.s[i][j + 1] * k + 12));
-        padStrokes.push(s);
-      }
-    }
-    padRedraw();
-  }
-
-  function padStyle() {
-    pctx.strokeStyle = '#222'; pctx.lineWidth = 3.5; pctx.lineCap = 'round'; pctx.lineJoin = 'round';
-  }
-
-  function padRedraw() {
-    pctx.clearRect(0, 0, pad.width, pad.height);
-    padStyle();
-    for (var i = 0; i < padStrokes.length; i++) {
-      var a = padStrokes[i];
-      pctx.beginPath();
-      pctx.moveTo(a[0], a[1]);
-      if (a.length === 2) pctx.lineTo(a[0] + 0.1, a[1]);
-      for (var j = 2; j < a.length; j += 2) pctx.lineTo(a[j], a[j + 1]);
-      pctx.stroke();
+  function beginOne(id, cx, cy, forceHand) {
+    closeMenu();
+    vpR = vp.getBoundingClientRect();
+    var q = local(cx, cy), tool = forceHand ? 'hand' : idx.tool;
+    g = { id: id, t0: Date.now(), lx: q.x, ly: q.y };
+    if (tool === 'hand') g.mode = 'pan';
+    else if (tool === 'eraser') { g.mode = 'erase'; g.erased = []; eraseLine(q.x, q.y, q.x, q.y); }
+    else {
+      g.mode = 'draw';
+      var hi = tool === 'hi';
+      g.stroke = { c: idx.color, w: (hi ? SIZES[idx.size] * 4 + 6 : SIZES[idx.size]) / page.view.s, h: hi ? 1 : 0, p: [] };
+      addPt(q.x, q.y);
+      drawCurrent();
     }
   }
 
-  function padPoint(cx, cy) {
-    var r = pad.getBoundingClientRect(), x = Math.round(cx - r.left), y = Math.round(cy - r.top), n = padCur.length;
-    if (n && Math.abs(x - padCur[n - 2]) + Math.abs(y - padCur[n - 1]) < 3) return;
-    padCur.push(x, y);
-    padStyle();
-    pctx.beginPath();
-    if (n) pctx.moveTo(padCur[n - 2], padCur[n - 1]); else pctx.moveTo(x - 0.1, y);
-    pctx.lineTo(x, y);
-    pctx.stroke();
+  function moveOne(cx, cy) {
+    var q = local(cx, cy), v = page.view;
+    if (g.mode === 'pan') {
+      v.x += q.x - g.lx; v.y += q.y - g.ly;
+      viewChanged();
+    } else if (g.mode === 'draw') {
+      if (addPt(q.x, q.y)) drawCurrent();
+    } else if (g.mode === 'erase') {
+      eraseLine(g.lx, g.ly, q.x, q.y);
+    }
+    g.lx = q.x; g.ly = q.y;
   }
 
-  function padStart(cx, cy) { padCur = []; padStrokes.push(padCur); padPoint(cx, cy); }
+  function endOne() {
+    var gg = g;
+    g = null;
+    if (!gg) return;
+    if (gg.mode === 'draw') {
+      var s = gg.stroke;
+      bbox(s);
+      strokes.push(s);
+      if (rv && rv.s === page.view.s && rv.x === page.view.x && rv.y === page.view.y) { setT(mctx); drawStroke(mctx, s); }
+      else redraw();
+      clearCtx(octx);
+      pushUndo({ a: 'add', s: [s] });
+      savePage();
+    } else if (gg.mode === 'erase') {
+      clearCtx(octx);
+      if (gg.erased.length) { pushUndo({ a: 'del', s: gg.erased }); savePage(); }
+    } else if (gg.mode === 'pan') {
+      viewEnd();
+    }
+  }
+
+  // Se usa cuando el primer dedo era en realidad el comienzo de un pellizco
+  function cancelOne() {
+    if (!g) return;
+    if (g.mode === 'erase' && g.erased.length) {
+      for (var i = 0; i < g.erased.length; i++) strokes.push(g.erased[i]);
+      redraw();
+    }
+    clearCtx(octx);
+    g = null;
+  }
+
+  function addPt(sx, sy) {
+    var s = g.stroke, v = page.view;
+    if (s.p.length && Math.abs(sx - g.sx) + Math.abs(sy - g.sy) < 2) return false;
+    g.sx = sx; g.sy = sy;
+    s.p.push(Math.round((sx - v.x) / v.s * 10) / 10, Math.round((sy - v.y) / v.s * 10) / 10);
+    return true;
+  }
+
+  function drawCurrent() {
+    clearCtx(octx); setT(octx);
+    drawStroke(octx, g.stroke);
+  }
+
+  function segDist2(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = 0;
+    if (l > 0) t = clamp(((px - ax) * dx + (py - ay) * dy) / l, 0, 1);
+    var ex = ax + t * dx - px, ey = ay + t * dy - py;
+    return ex * ex + ey * ey;
+  }
+
+  function hitStroke(s, x, y, r) {
+    var p = s.p, r2 = r * r;
+    if (p.length === 2) return segDist2(x, y, p[0], p[1], p[0], p[1]) <= r2;
+    for (var i = 0; i < p.length - 2; i += 2) {
+      if (segDist2(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]) <= r2) return true;
+    }
+    return false;
+  }
+
+  function eraseAt(sx, sy) {
+    var v = page.view, x = (sx - v.x) / v.s, y = (sy - v.y) / v.s, r = ER / v.s, hit = false;
+    for (var i = strokes.length - 1; i >= 0; i--) {
+      var s = strokes[i], b = s.b;
+      if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
+      if (hitStroke(s, x, y, r + s.w / 2)) { strokes.splice(i, 1); g.erased.push(s); hit = true; }
+    }
+    return hit;
+  }
+
+  function eraseLine(x0, y0, x1, y1) {
+    var d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), n = Math.max(1, Math.ceil(d / (ER / 2))), hit = false;
+    for (var k = 1; k <= n; k++) if (eraseAt(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n)) hit = true;
+    if (hit) requestRedraw();
+    clearCtx(octx);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.strokeStyle = '#888'; octx.lineWidth = 1.5;
+    octx.beginPath(); octx.arc(x1, y1, ER, 0, Math.PI * 2); octx.stroke();
+  }
+
+  function dist(a, b) {
+    return Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2)) || 1;
+  }
+
+  function beginPinch(a, b) {
+    vpR = vp.getBoundingClientRect();
+    var v = page.view, m = local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    g = { mode: 'pinch', ia: a.identifier, ib: b.identifier, d0: dist(a, b), s0: v.s,
+      wx: (m.x - v.x) / v.s, wy: (m.y - v.y) / v.s };
+  }
+
+  function movePinch(a, b) {
+    var v = page.view, m = local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    v.s = clamp(g.s0 * dist(a, b) / g.d0, MIN_S, MAX_S);
+    v.x = m.x - g.wx * v.s; v.y = m.y - g.wy * v.s;
+    viewChanged();
+  }
 
   function findTouch(list, id) {
     for (var i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
     return null;
   }
 
-  // Solo sigue el primer contacto: si apoyás otro dedo mientras escribís, se ignora.
-  pad.addEventListener('touchstart', function (e) {
-    e.preventDefault();
-    if (padCur) return;
-    var t = e.changedTouches[0];
-    padTouch = t.identifier;
-    padStart(t.clientX, t.clientY);
-  }, false);
-  pad.addEventListener('touchmove', function (e) {
-    e.preventDefault();
-    var t = padCur && findTouch(e.changedTouches, padTouch);
-    if (t) padPoint(t.clientX, t.clientY);
-  }, false);
-  function padTouchEnd(e) {
-    e.preventDefault();
-    if (padCur && findTouch(e.changedTouches, padTouch)) { padCur = null; padTouch = null; }
-  }
-  pad.addEventListener('touchend', padTouchEnd, false);
-  pad.addEventListener('touchcancel', padTouchEnd, false);
-
-  pad.addEventListener('mousedown', function (e) { padMouse = true; padStart(e.clientX, e.clientY); }, false);
-  window.addEventListener('mousemove', function (e) { if (padMouse) padPoint(e.clientX, e.clientY); }, false);
-  window.addEventListener('mouseup', function () { if (padMouse) { padMouse = false; padCur = null; } }, false);
-
-  $('pUndo').onclick = function () { padStrokes.pop(); padCur = null; padRedraw(); };
-  $('pClear').onclick = function () { padStrokes = []; padCur = null; padRedraw(); };
-
-  // Recorta lo escrito a su contenido y lo devuelve listo para guardar
-  function padResult() {
-    var minx = 1e9, miny = 1e9, maxx = -1e9, maxy = -1e9, i, j, m = 4, out = [];
-    for (i = 0; i < padStrokes.length; i++) {
-      for (j = 0; j < padStrokes[i].length; j += 2) {
-        minx = Math.min(minx, padStrokes[i][j]); maxx = Math.max(maxx, padStrokes[i][j]);
-        miny = Math.min(miny, padStrokes[i][j + 1]); maxy = Math.max(maxy, padStrokes[i][j + 1]);
-      }
-    }
-    if (minx > maxx) return null;
-    for (i = 0; i < padStrokes.length; i++) {
-      var s = [];
-      for (j = 0; j < padStrokes[i].length; j += 2) s.push(padStrokes[i][j] - minx + m, padStrokes[i][j + 1] - miny + m);
-      out.push(s);
-    }
-    return { w: maxx - minx + 2 * m, h: maxy - miny + 2 * m, s: out };
-  }
-
-  function createAt(x, y) {
-    snapshot();
-    var n = { id: uid(), x: Math.round(x), y: Math.round(y), text: 'Nueva idea', color: 0 };
-    map.nodes.push(n);
-    render(); select(n.id); save();
-    editNode(n.id);
-  }
-
-  function childPos(p) {
-    var kids = 0, par = null, i, ang, r;
-    for (i = 0; i < map.links.length; i++) {
-      if (map.links[i][0] === p.id) kids++;
-      if (map.links[i][1] === p.id && !par) par = byId[map.links[i][0]];
-    }
-    if (!par) {
-      ang = kids * (Math.PI / 3) + Math.floor(kids / 6) * (Math.PI / 6);
-      r = 240 + Math.floor(kids / 6) * 110;
-    } else {
-      ang = Math.atan2(p.y - par.y, p.x - par.x) + Math.ceil(kids / 2) * 0.55 * (kids % 2 ? 1 : -1);
-      r = 210;
-    }
-    return { x: Math.round(p.x + Math.cos(ang) * r), y: Math.round(p.y + Math.sin(ang) * r), kids: kids, parent: par };
-  }
-
-  function addChild() {
-    var p = byId[selId];
-    if (!p) return;
-    var pos = childPos(p);
-    snapshot();
-    var color = (!pos.parent || p.color === 1) ? 2 + (pos.kids % (COLORS.length - 2)) : p.color;
-    var n = { id: uid(), x: pos.x, y: pos.y, text: 'Nueva idea', color: color };
-    map.nodes.push(n);
-    map.links.push([p.id, n.id]);
-    render(); select(n.id); save();
-    editNode(n.id);
-  }
-
-  function cycleColor() {
-    var n = byId[selId];
-    if (!n) return;
-    snapshot();
-    n.color = ((n.color || 0) + 1) % COLORS.length;
-    els[n.id].style.background = COLORS[n.color];
-    save();
-  }
-
-  function deleteNode() {
-    if (!selId) return;
-    snapshot();
-    var id = selId, i;
-    for (i = map.nodes.length - 1; i >= 0; i--) if (map.nodes[i].id === id) map.nodes.splice(i, 1);
-    for (i = map.links.length - 1; i >= 0; i--) if (map.links[i][0] === id || map.links[i][1] === id) map.links.splice(i, 1);
-    selId = null; connecting = false;
-    render(); save();
-    toast('Borrado. "Deshacer" lo recupera.');
-  }
-
-  function toggleLink(a, b) {
-    snapshot();
-    var found = false;
-    for (var i = map.links.length - 1; i >= 0; i--) {
-      var l = map.links[i];
-      if ((l[0] === a && l[1] === b) || (l[0] === b && l[1] === a)) { map.links.splice(i, 1); found = true; }
-    }
-    if (!found) map.links.push([a, b]);
-    connecting = false;
-    render(); select(b); save();
-    toast(found ? 'Conexión quitada' : 'Unidos');
-  }
-
-  /* ---------- Gestos ---------- */
-
-  var mode = null, g = null, pz = null, lastTap = null, mouseDown = false;
-
-  function rect() { return vp.getBoundingClientRect(); }
-
-  function nodeIdFrom(el) {
-    while (el && el !== vp) {
-      if (el.getAttribute && el.getAttribute('data-id')) return el.getAttribute('data-id');
-      el = el.parentNode;
-    }
-    return null;
-  }
-
-  function begin(x, y, id) {
-    menu.style.display = 'none';
-    mode = 'one';
-    g = { x0: x, y0: y, lx: x, ly: y, id: id, moved: false };
-  }
-
-  function move(x, y) {
-    if (mode !== 'one') return;
-    var dx = x - g.lx, dy = y - g.ly;
-    if (!g.moved) {
-      if (Math.abs(x - g.x0) + Math.abs(y - g.y0) < 8) return;
-      g.moved = true;
-      if (g.id) { snapshot(); select(g.id); }
-    }
-    g.lx = x; g.ly = y;
-    if (g.id) {
-      var n = byId[g.id];
-      n.x += dx / map.view.s; n.y += dy / map.view.s;
-      place(els[n.id], n);
-      drawLines();
-    } else {
-      map.view.x += dx; map.view.y += dy;
-      applyView(true);
-    }
-  }
-
-  function end(x, y) {
-    var gg = g;
-    mode = null; g = null;
-    if (!gg) return;
-    if (!gg.moved) tap(gg.id, x, y);
-    else { applyView(false); save(); }
-  }
-
-  function tap(id, x, y) {
-    var now = Date.now();
-    if (lastTap && now - lastTap.t < 380 && lastTap.id === id &&
-        Math.abs(x - lastTap.x) + Math.abs(y - lastTap.y) < 30) {
-      lastTap = null;
-      if (id) editNode(id);
-      else {
-        var r = rect();
-        createAt((x - r.left - map.view.x) / map.view.s, (y - r.top - map.view.y) / map.view.s);
-      }
-      return;
-    }
-    lastTap = { t: now, id: id, x: x, y: y };
-    if (connecting && id && selId && id !== selId) { toggleLink(selId, id); return; }
-    if (connecting && !id) { connecting = false; updateBtns(); }
-    select(id);
-  }
-
-  function startPinch(a, b) {
-    if (mode === 'one' && g && g.moved) save();
-    var r = rect(), v = map.view;
-    var mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
-    pz = { d0: Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2)) || 1,
-      s0: v.s, wx: (mx - v.x) / v.s, wy: (my - v.y) / v.s };
-    mode = 'pinch'; g = null;
-  }
-
-  function movePinch(a, b) {
-    var r = rect(), v = map.view;
-    var mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
-    var d = Math.sqrt(Math.pow(a.clientX - b.clientX, 2) + Math.pow(a.clientY - b.clientY, 2));
-    var s = clamp(pz.s0 * d / pz.d0, MIN_S, MAX_S);
-    v.s = s; v.x = mx - pz.wx * s; v.y = my - pz.wy * s;
-    applyView(true);
-  }
-
   vp.addEventListener('touchstart', function (e) {
     e.preventDefault();
-    var t = e.touches;
-    if (t.length === 1) begin(t[0].clientX, t[0].clientY, nodeIdFrom(e.target));
-    else if (t.length >= 2) startPinch(t[0], t[1]);
+    if (!g) { var c = e.changedTouches[0]; beginOne(c.identifier, c.clientX, c.clientY, false); }
+    if (g && g.mode !== 'pinch' && e.touches.length >= 2) {
+      // 2 dedos casi juntos = pellizco; un dedo que llega tarde (la mano) se ignora
+      if (g.mode === 'pan' || Date.now() - g.t0 < PALM_MS) {
+        cancelOne();
+        beginPinch(e.touches[0], e.touches[1]);
+      }
+    }
   }, false);
 
   vp.addEventListener('touchmove', function (e) {
     e.preventDefault();
-    var t = e.touches;
-    if (mode === 'pinch' && t.length >= 2) movePinch(t[0], t[1]);
-    else if (mode === 'one' && t.length === 1) move(t[0].clientX, t[0].clientY);
+    if (!g) return;
+    if (g.mode === 'pinch') {
+      var a = findTouch(e.touches, g.ia), b = findTouch(e.touches, g.ib);
+      if (a && b) movePinch(a, b);
+    } else {
+      var c = findTouch(e.touches, g.id);
+      if (c) moveOne(c.clientX, c.clientY);
+    }
   }, false);
 
   function touchEnd(e) {
     e.preventDefault();
-    if (mode === 'pinch') {
-      if (e.touches.length === 1) {          // sigue paneando con el dedo que queda
-        begin(e.touches[0].clientX, e.touches[0].clientY, null);
-        g.moved = true;
-      } else if (e.touches.length === 0) {
-        mode = null; applyView(false); save();
+    if (!g) return;
+    if (g.mode === 'pinch') {
+      if (e.touches.length === 0) { g = null; viewEnd(); }
+      else if (!findTouch(e.touches, g.ia) || !findTouch(e.touches, g.ib)) {
+        var r = e.touches[0];   // queda un dedo: sigue moviendo el lienzo
+        beginOne(r.identifier, r.clientX, r.clientY, true);
       }
       return;
     }
-    if (mode === 'one' && e.touches.length === 0) {
-      var c = e.changedTouches[0];
-      end(c.clientX, c.clientY);
-    }
+    if (findTouch(e.changedTouches, g.id)) endOne();
   }
   vp.addEventListener('touchend', touchEnd, false);
   vp.addEventListener('touchcancel', touchEnd, false);
 
-  // Mouse (para probar en la compu)
-  vp.addEventListener('mousedown', function (e) { mouseDown = true; begin(e.clientX, e.clientY, nodeIdFrom(e.target)); }, false);
-  window.addEventListener('mousemove', function (e) { if (mouseDown) move(e.clientX, e.clientY); }, false);
-  window.addEventListener('mouseup', function (e) { if (mouseDown) { mouseDown = false; end(e.clientX, e.clientY); } }, false);
+  // Mouse y trackpad (para usarlo también en la compu)
+  vp.addEventListener('mousedown', function (e) {
+    if (g) return;
+    e.preventDefault();
+    beginOne('m', e.clientX, e.clientY, e.button === 1 || spaceDown);
+  }, false);
+  window.addEventListener('mousemove', function (e) { if (g && g.id === 'm') moveOne(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { if (g && g.id === 'm') endOne(); }, false);
+
+  var wheelTimer = null;
   vp.addEventListener('wheel', function (e) {
     e.preventDefault();
-    var r = rect(), v = map.view;
-    var mx = e.clientX - r.left, my = e.clientY - r.top;
-    var wx = (mx - v.x) / v.s, wy = (my - v.y) / v.s;
-    v.s = clamp(v.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), MIN_S, MAX_S);
-    v.x = mx - wx * v.s; v.y = my - wy * v.s;
-    applyView(false); save();
+    vpR = vp.getBoundingClientRect();
+    var v = page.view, q = local(e.clientX, e.clientY);
+    if (e.ctrlKey) zoomTo(v.s * Math.exp(-e.deltaY * 0.01), q.x, q.y);
+    else { v.x -= e.deltaX; v.y -= e.deltaY; }
+    viewChanged();
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(viewEnd, 200);
   }, false);
+
+  document.addEventListener('keydown', function (e) {
+    if (dlg.style.display === 'block') return;
+    if (e.keyCode === 32) { spaceDown = true; e.preventDefault(); }
+    if ((e.ctrlKey || e.metaKey) && e.keyCode === 90) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
+  }, false);
+  document.addEventListener('keyup', function (e) { if (e.keyCode === 32) spaceDown = false; }, false);
 
   // Evita el "rebote" de Safari y el zoom del navegador
   document.addEventListener('touchmove', function (e) {
@@ -666,128 +573,177 @@ body {
   }, false);
   document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, false);
 
-  /* ---------- Diálogos y avisos ---------- */
+  function onResize() {
+    setSizes();
+    redraw();
+  }
+  window.addEventListener('resize', onResize, false);
+  window.addEventListener('orientationchange', function () { setTimeout(onResize, 300); }, false);
 
-  var dlg = $('dlg'), dText = $('dText'), dCb = null, dSwitchCb = null;
+  /* ================= Barra ================= */
+
+  var sw = $('swatches'), swBtns = [];
+  for (var ci = 0; ci < COLORS.length; ci++) {
+    (function (i) {
+      var b = document.createElement('button');
+      b.className = 'sw';
+      b.style.background = COLORS[i];
+      b.onclick = function () {
+        idx.color = i;
+        if (idx.tool !== 'pen' && idx.tool !== 'hi') idx.tool = 'pen';
+        ui(); saveIndex();
+      };
+      sw.appendChild(b);
+      swBtns.push(b);
+    })(ci);
+  }
+
+  function ui() {
+    $('tPen').className = idx.tool === 'pen' ? 'on' : '';
+    $('tHi').className = idx.tool === 'hi' ? 'on' : '';
+    $('tEraser').className = idx.tool === 'eraser' ? 'on' : '';
+    $('tHand').className = idx.tool === 'hand' ? 'on' : '';
+    for (var i = 0; i < swBtns.length; i++) swBtns[i].className = 'sw' + (i === idx.color ? ' on' : '');
+    var d = [5, 8, 13][idx.size], dot = $('sizeDot');
+    dot.style.width = d + 'px'; dot.style.height = d + 'px';
+    dot.style.background = COLORS[idx.color];
+    $('bUndo').disabled = !undoS.length;
+    $('bRedo').disabled = !redoS.length;
+  }
+
+  function setTool(t) { idx.tool = t; ui(); saveIndex(); }
+  $('tPen').onclick = function () { setTool('pen'); };
+  $('tHi').onclick = function () { setTool('hi'); };
+  $('tEraser').onclick = function () { setTool('eraser'); };
+  $('tHand').onclick = function () { setTool('hand'); };
+  $('bSize').onclick = function () { idx.size = (idx.size + 1) % SIZES.length; ui(); saveIndex(); };
+  $('bUndo').onclick = undo;
+  $('bRedo').onclick = redo;
+
+  var menu = $('menu');
+  function closeMenu() { menu.style.display = 'none'; }
+  $('bMenu').onclick = function () { menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; };
+
+  /* ================= Diálogos y avisos ================= */
+
+  var dlg = $('dlg'), dText = $('dText'), dCb = null;
 
   function dialog(o) {
-    var usePad = o.pad !== undefined;
     $('dTitle').textContent = o.title || '';
     $('dMsg').textContent = o.msg || '';
     $('dMsg').style.display = o.msg ? 'block' : 'none';
     if (o.text === undefined) dText.style.display = 'none';
-    else { dText.style.display = 'block'; dText.value = o.text; dText.style.height = o.tall ? '260px' : '110px'; }
-    $('padWrap').style.display = usePad ? 'block' : 'none';
-    $('box').className = usePad ? 'wide' : '';
-    $('dSwitch').style.display = o.switchLabel ? 'inline-block' : 'none';
-    $('dSwitch').textContent = o.switchLabel || '';
-    dSwitchCb = o.onSwitch || null;
+    else { dText.style.display = 'block'; dText.value = o.text; dText.style.height = o.tall ? '240px' : '60px'; }
     $('dOk').textContent = o.ok || 'OK';
     $('dCancel').style.display = o.cancel === false ? 'none' : 'inline-block';
     dCb = o.onOk || null;
     dlg.style.display = 'block';
-    if (usePad) padOpen(o.pad);
     if (o.text !== undefined && o.focus) {
       dText.focus();
-      if (o.selectAll) { try { dText.setSelectionRange(0, dText.value.length); } catch (e) {} }
+      try { dText.setSelectionRange(0, dText.value.length); } catch (e) {}
     }
   }
   function closeDlg() { dlg.style.display = 'none'; dText.blur(); dCb = null; }
   $('dOk').onclick = function () { var cb = dCb, v = dText.value; closeDlg(); if (cb) cb(v); };
   $('dCancel').onclick = closeDlg;
-  $('dSwitch').onclick = function () { var cb = dSwitchCb; closeDlg(); if (cb) cb(); };
 
   var toastTimer = null;
   function toast(msg) {
     var t = $('toast');
     t.textContent = msg; t.style.display = 'block';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 2200);
+    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 2500);
   }
 
-  /* ---------- Mapas ---------- */
+  function trim(s) { return s.replace(/^\s+|\s+$/g, ''); }
+
+  /* ================= Lienzos ================= */
+
+  var pageSel = $('pageSel');
 
   function fillSelect() {
-    mapSel.innerHTML = '';
-    for (var i = 0; i < db.maps.length; i++) {
+    pageSel.innerHTML = '';
+    for (var i = 0; i < idx.pages.length; i++) {
       var o = document.createElement('option');
-      o.value = i; o.textContent = db.maps[i].name;
-      mapSel.appendChild(o);
+      o.value = i; o.textContent = idx.pages[i].name;
+      pageSel.appendChild(o);
     }
-    mapSel.value = db.cur;
+    pageSel.value = idx.cur;
   }
 
-  function openMap(i) {
-    db.cur = i; map = db.maps[i];
-    undoStack = []; selId = null; connecting = false; lastTap = null;
-    render();
-    if (map.view) applyView(false); else fit();
-    fillSelect();
-    save();
+  function openPage(i) {
+    flushSave();
+    idx.cur = i; page = idx.pages[i];
+    strokes = loadStrokes(page.id);
+    undoS = []; redoS = []; g = null;
+    clearCtx(octx);
+    if (!page.view) page.view = { x: W / 2, y: H / 2, s: 1 };
+    redraw(); fillSelect(); ui(); saveIndex();
   }
 
-  mapSel.onchange = function () { openMap(parseInt(mapSel.value, 10)); };
+  pageSel.onchange = function () { openPage(parseInt(pageSel.value, 10)); };
 
-  /* ---------- Botones ---------- */
-
-  $('bChild').onclick = addChild;
-  $('bText').onclick = function () { editNode(selId); };
-  $('bColor').onclick = cycleColor;
-  $('bLink').onclick = function () {
-    connecting = !connecting; updateBtns();
-    if (connecting) toast('Tocá otro nodo para unirlo (o separarlo)');
-  };
-  $('bDel').onclick = deleteNode;
-  $('bUndo').onclick = undo;
-  $('bFit').onclick = fit;
-  $('bMenu').onclick = function () { menu.style.display = menu.style.display === 'block' ? 'none' : 'block'; };
-
-  function menuAction(id, fn) { $(id).onclick = function () { menu.style.display = 'none'; fn(); }; }
+  function menuAction(id, fn) { $(id).onclick = function () { closeMenu(); fn(); }; }
 
   menuAction('mNew', function () {
-    dialog({ title: 'Nuevo mapa', msg: 'Nombre del tema:', text: '', ok: 'Crear', focus: true, onOk: function (v) {
-      v = v.replace(/^\s+|\s+$/g, '');
-      if (!v) return;
-      db.maps.push(newMap(v));
-      openMap(db.maps.length - 1);
-    } });
+    dialog({ title: 'Nuevo lienzo', msg: 'Nombre (por ejemplo, la materia o el tema):', text: 'Lienzo ' + (idx.pages.length + 1),
+      ok: 'Crear', focus: true, onOk: function (v) {
+        v = trim(v); if (!v) return;
+        idx.pages.push(newPageMeta(v));
+        openPage(idx.pages.length - 1);
+      } });
   });
 
   menuAction('mRename', function () {
-    dialog({ title: 'Renombrar mapa', text: map.name, ok: 'Guardar', focus: true, onOk: function (v) {
-      v = v.replace(/^\s+|\s+$/g, '');
-      if (!v) return;
-      map.name = v; fillSelect(); save();
+    dialog({ title: 'Renombrar lienzo', text: page.name, ok: 'Guardar', focus: true, onOk: function (v) {
+      v = trim(v); if (!v) return;
+      page.name = v; fillSelect(); saveIndex();
     } });
+  });
+
+  menuAction('mFit', fit);
+  menuAction('mZoom', function () { zoomTo(1, W / 2, H / 2); viewEnd(); });
+
+  menuAction('mClear', function () {
+    if (!strokes.length) return;
+    pushUndo({ a: 'del', s: strokes.slice() });
+    strokes = [];
+    redraw(); savePage();
+    toast('Lienzo limpio. "Deshacer" lo recupera.');
   });
 
   menuAction('mDelete', function () {
-    dialog({ title: 'Borrar mapa', msg: '¿Borrar "' + map.name + '"? Esto no se puede deshacer.', ok: 'Borrar', onOk: function () {
-      db.maps.splice(db.cur, 1);
-      if (!db.maps.length) db.maps.push(newMap('Mi primer mapa'));
-      openMap(0);
-    } });
+    dialog({ title: 'Borrar lienzo', msg: '¿Borrar "' + page.name + '" y todo lo que tiene dibujado? Esto no se puede deshacer.',
+      ok: 'Borrar', onOk: function () {
+        pendingSave = null;
+        try { localStorage.removeItem(PAGE_KEY + page.id); } catch (e) {}
+        idx.pages.splice(idx.cur, 1);
+        if (!idx.pages.length) idx.pages.push(newPageMeta('Lienzo 1'));
+        openPage(0);
+      } });
   });
 
   menuAction('mExport', function () {
-    dialog({ title: 'Exportar respaldo', tall: true, cancel: false, ok: 'Listo',
-      msg: 'Mantené presionado el texto → "Seleccionar todo" → "Copiar", y pegalo en Notas o mandatelo por mail.',
-      text: JSON.stringify(db) });
+    var arr = [];
+    for (var i = 0; i < strokes.length; i++) arr.push(enc(strokes[i]));
+    dialog({ title: 'Exportar "' + page.name + '"', tall: true, cancel: false, ok: 'Listo',
+      msg: 'Mantené presionado el texto → "Seleccionar todo" → "Copiar", y guardalo en Notas o mandátelo por mail.',
+      text: JSON.stringify({ lienzo: 1, name: page.name, strokes: arr }) });
   });
 
   menuAction('mImport', function () {
-    dialog({ title: 'Importar respaldo', tall: true, ok: 'Importar', focus: true,
-      msg: 'Pegá un respaldo exportado. Los mapas se agregan a los que ya tenés.', text: '',
+    dialog({ title: 'Importar lienzo', tall: true, ok: 'Importar', focus: true,
+      msg: 'Pegá un lienzo exportado. Se agrega como un lienzo nuevo.', text: '',
       onOk: function (v) {
         var data;
-        try { data = JSON.parse(v); } catch (e) { toast('El texto no es un respaldo válido'); return; }
-        var list = data && data.maps ? data.maps : (data && data.nodes ? [data] : null);
-        if (!list || !list.length) { toast('No encontré mapas en el texto'); return; }
-        for (var i = 0; i < list.length; i++) {
-          if (list[i].nodes && list[i].links) { list[i].id = uid(); db.maps.push(list[i]); }
-        }
-        openMap(db.maps.length - 1);
-        toast('Importado');
+        try { data = JSON.parse(v); } catch (e) { toast('El texto no es un lienzo válido'); return; }
+        if (!data || !data.strokes) { toast('No encontré trazos en el texto'); return; }
+        var meta = newPageMeta(data.name || 'Importado');
+        try { localStorage.setItem(PAGE_KEY + meta.id, JSON.stringify(data.strokes)); }
+        catch (e) { toast('No hay espacio para importarlo'); return; }
+        idx.pages.push(meta);
+        openPage(idx.pages.length - 1);
+        fit();
       } });
   });
 
@@ -795,21 +751,20 @@ body {
 
   function showHelp() {
     dialog({ title: 'Cómo se usa', cancel: false, ok: 'Entendido', msg:
-      '• Arrastrá el fondo con un dedo para moverte.\n' +
-      '• Pellizcá con dos dedos para hacer zoom.\n' +
-      '• Doble toque en el fondo: nueva idea suelta, y se abre el panel para escribirla con el lápiz.\n' +
-      '• Tocá una idea para elegirla; arrastrala para moverla.\n' +
-      '• Doble toque en una idea (o "Escribir"): volver a escribirla. El botón "Teclado" te deja tipear si preferís.\n' +
-      '• Mientras escribís, no apoyes la mano en la pantalla: el iPad la toma como un dedo.\n' +
-      '• "+ Hijo" crea una idea conectada a la elegida.\n' +
-      '• "Unir" y después otra idea: las conecta (o las separa si ya estaban).\n' +
-      '• "Color" cambia el color; "Deshacer" revierte el último cambio.\n' +
-      '• Todo se guarda solo en este iPad. Usá "Más → Exportar" para hacer respaldos.' });
+      '• Escribí y dibujá directo con el lápiz o un dedo.\n' +
+      '• Dos dedos: mover el lienzo y hacer zoom (pellizcando).\n' +
+      '• Si escribís más chico, hacé zoom: el trazo se adapta al zoom.\n' +
+      '• Resaltador: trazo grueso y transparente.\n' +
+      '• Borrador: borra cada trazo que tocás.\n' +
+      '• Mover: para desplazarte con un solo dedo.\n' +
+      '• El punto al lado de los colores cambia el grosor.\n' +
+      '• Si apoyás la mano mientras escribís, se ignora; igual conviene no apoyarla al empezar un trazo.\n' +
+      '• "Más": varios lienzos, ver todo, exportar e importar.\n' +
+      '• Todo se guarda solo en este iPad.' });
   }
 
-  /* ---------- Inicio ---------- */
+  /* ================= Modo offline (Application Cache, el de iOS 9) ================= */
 
-  // Modo offline (Application Cache: lo que soporta iOS 9)
   var ac = window.applicationCache;
   if (ac) {
     ac.addEventListener('cached', function () { toast('Listo: ya funciona sin internet'); }, false);
@@ -819,10 +774,14 @@ body {
     }, false);
   }
 
-  load();
-  var firstRun = !localStorage.getItem(KEY);
-  openMap(db.cur);
-  if (firstRun) showHelp();
+  /* ================= Inicio ================= */
+
+  loadIndex();
+  setSizes();
+  var fresh = idx.fresh;
+  delete idx.fresh;
+  openPage(idx.cur);
+  if (fresh) showHelp();
 })();
 </script>
 </body>
