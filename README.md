@@ -3,7 +3,7 @@
 Lienzo infinito para escribir y dibujar a mano (al estilo Freeform), pensado para iPad Mini de 1.ª generación (Safari de iOS 9).
 Un solo archivo HTML, sin librerías, en ES5.
 
-**Usarlo:** https://jumar-projects.github.io/mapas-mentales/
+**Usarlo:** https://jumar-projects.github.io/lienzo/
 
 - Un dedo o lápiz capacitivo: dibuja. Dos dedos: mover y zoom.
 - Lápiz, resaltador, borrador de trazos, 6 colores, 3 grosores, deshacer/rehacer.
