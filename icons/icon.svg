@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse" x="0" y="0">
+      <circle cx="10" cy="10" r="1.6" fill="#d8ceb8"/>
+    </pattern>
+  </defs>
+  <rect width="180" height="180" fill="#f7f2e6"/>
+  <rect width="180" height="180" fill="url(#dots)"/>
+  <!-- resaltador -->
+  <path d="M36 104 L132 100" stroke="#f2b700" stroke-opacity="0.55" stroke-width="26" stroke-linecap="round" fill="none"/>
+  <!-- escritura a mano -->
+  <path d="M34 106 C42 78 56 70 58 86 C60 100 48 112 52 98 C56 84 70 78 72 92 C73 102 70 110 76 100 C82 88 92 80 96 92 C99 102 98 108 104 100 C110 90 118 84 124 92 C128 98 132 100 142 94"
+        stroke="#222222" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- flecha azul dibujada -->
+  <path d="M60 140 C88 150 118 146 140 128" stroke="#1f5fbf" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M126 126 L141 127 L137 141" stroke="#1f5fbf" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- círculo rojo -->
+  <path d="M122 42 C142 34 160 46 152 62 C146 74 122 74 116 62 C111 52 120 42 136 40" stroke="#d23b2e" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>
